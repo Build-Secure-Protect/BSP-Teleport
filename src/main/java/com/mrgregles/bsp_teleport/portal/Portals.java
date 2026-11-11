@@ -1156,6 +1156,15 @@ public final class Portals {
 
     /** As above; {@code entry} is the list entry when it leads to a warp, so a warm-up checks that warp's hours again at its end. */
     static void go(PortalCoreBlockEntity core, ServerPlayer player, Destination destination, @Nullable PortalWarmup.Hold hold, boolean warmed, @Nullable PortalDestination entry) {
+        go(core, player, destination, hold, warmed, entry, false);
+    }
+
+    /** As above; {@code resumed} is set when a listener's held move carries on (T90, D214), and stays set through the warm-up. */
+    static void go(PortalCoreBlockEntity core, ServerPlayer player, Destination destination, @Nullable PortalWarmup.Hold hold, boolean warmed,
+                   @Nullable PortalDestination entry, boolean resumed) {
+        if (!warmed) {
+            com.mrgregles.bsp_teleport.teleport.HeldMoves.newMove(player); // D216
+        }
         if (!com.mrgregles.bsp_teleport.access.AccessService.mayEnter(player, destination.server())) {
             com.mrgregles.bsp_teleport.access.AccessService.deny(player, com.mrgregles.bsp_teleport.access.AccessGrant.Kind.SERVER, destination.server());
             hold(player, core, 3);
@@ -1169,8 +1178,26 @@ public final class Portals {
                 return;
             }
         }
-        TeleportStartEvent event = new TeleportStartEvent(player, destination, TeleportKind.PORTAL.name());
-        if (MinecraftForge.EVENT_BUS.post(event)) {
+        TeleportStartEvent event = new TeleportStartEvent(player, destination, TeleportKind.PORTAL.name(), "", resumed);
+        // T90 (D215): a held move keeps this portal from trying the player again. Resumed, it goes even if they stepped
+        // out of the field, as long as the portal is still there (held where they stand now for a warm-up); ended any
+        // other way, the portal waits until they step off its field.
+        com.mrgregles.bsp_teleport.teleport.HeldMoves.Outcome outcome = com.mrgregles.bsp_teleport.teleport.HeldMoves.post(event, () -> {
+            if (core.isRemoved()) {
+                tell(player, "failed"); // T90 audit: the portal went while the move was held
+                return;
+            }
+            go(core, player, destination, null, warmed, entry, true);
+        }, () -> {
+            if (!player.hasDisconnected() && !core.isRemoved()) {
+                leftWithoutGoing(player, core);
+            }
+        });
+        if (outcome == com.mrgregles.bsp_teleport.teleport.HeldMoves.Outcome.HELD) {
+            hold(player, core, com.mrgregles.bsp_teleport.api.event.HeldMove.HOLD_SECONDS + 1);
+            return;
+        }
+        if (outcome == com.mrgregles.bsp_teleport.teleport.HeldMoves.Outcome.REFUSED) {
             if (!event.reason().isEmpty()) {
                 player.displayClientMessage(Component.literal(event.reason()), true);
             }
@@ -1195,7 +1222,7 @@ public final class Portals {
         }
         int warmup = core.warmupSeconds();
         if (!warmed && warmup > 0 && !Permissions.has(player, Permissions.BYPASS_WARMUP)) {
-            PortalWarmup.start(player, core, destination, warmup, hold, entry);
+            PortalWarmup.start(player, core, destination, warmup, hold, entry, resumed);
             return;
         }
         // D163: a PIECES rule is paid at the bank, which answers a moment later on a network; the move waits for it.

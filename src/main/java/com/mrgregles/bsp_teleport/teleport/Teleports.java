@@ -84,15 +84,27 @@ public final class Teleports {
 
     /** Starts a teleport for the player, with warm-up and cooldown unless they may skip them. */
     public static boolean start(ServerPlayer player, Destination destination, Component label, TeleportKind kind, @Nullable BeforeMove beforeMove) {
+        return start(player, destination, label, kind, beforeMove, false);
+    }
+
+    /**
+     * As above; {@code resumed} is set when a listener's held move carries on (T90, D214), so the start event says so
+     * and the listener does not ask again.
+     */
+    public static boolean start(ServerPlayer player, Destination destination, Component label, TeleportKind kind, @Nullable BeforeMove beforeMove,
+                                boolean resumed) {
         UUID id = player.getUUID();
         if (player.isDeadOrDying() || player.isRemoved()) {
             return false;
         }
+        HeldMoves.newMove(player); // D216: this move replaces one the player has held
+        BeforeMove original = beforeMove;
         if (PENDING.containsKey(id) || PAYING.contains(id)) {
             tell(player, "already_waiting");
             return false;
         }
         Skip skip = skipFor(player, kind);
+        Skip skipped = skip;
         if (skip != null) {
             SKIP_NEXT.remove(id);
             beforeMove = withPrice(player, skip.price(), beforeMove);
@@ -117,7 +129,7 @@ public final class Teleports {
         if (!com.mrgregles.bsp_teleport.access.AccessService.mayEnter(player, destination.server())) {
             BeforeMove again = beforeMove;
             com.mrgregles.bsp_teleport.access.AccessService.deny(player, com.mrgregles.bsp_teleport.access.AccessGrant.Kind.SERVER, destination.server(),
-                    () -> start(player, destination, label, kind, again)); // D187: USE NOW carries on
+                    () -> start(player, destination, label, kind, again, resumed)); // D187: USE NOW carries on
             return false;
         }
         // D39: during a raid every teleport still works, except one that would land near the totem being stolen,
@@ -153,9 +165,16 @@ public final class Teleports {
                 return false;
             }
         }
-        TeleportStartEvent event = new TeleportStartEvent(player, destination, kind.name());
-        if (MinecraftForge.EVENT_BUS.post(event)) {
-            if (!event.reason().isEmpty()) {
+        TeleportStartEvent event = new TeleportStartEvent(player, destination, kind.name(), "", resumed);
+        // T90: a held move runs again from the top; a /tpnow cooldown skip it had already paid for is kept for it.
+        HeldMoves.Outcome outcome = HeldMoves.post(event, () -> {
+            if (skipped != null) {
+                SKIP_NEXT.put(id, new Skip(skipped.kind(), skipped.price(), System.currentTimeMillis() + SKIP_MS));
+            }
+            start(player, destination, label, kind, original, true);
+        }, null);
+        if (outcome != HeldMoves.Outcome.GO) {
+            if (outcome == HeldMoves.Outcome.REFUSED && !event.reason().isEmpty()) {
                 player.displayClientMessage(Component.literal(event.reason()), false);
             }
             return false;

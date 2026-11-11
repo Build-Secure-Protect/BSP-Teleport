@@ -38,12 +38,16 @@ public final class PortalWarmup {
         /** The list entry when it leads to a warp, so the warp's open hours are checked again at the end (T82 audit); else null. */
         @Nullable
         final PortalDestination entry;
+        /** T90: the move was held and resumed, so the event at the end says so too (D214). */
+        final boolean resumed;
         int ticksLeft;
         /** D139: a crouch cancels only once the player has stood up after the start, so walking in crouched does not. */
         boolean armed;
 
-        Pending(ServerPlayer player, PortalCoreBlockEntity core, Destination destination, int totalTicks, Hold hold, @Nullable PortalDestination entry) {
+        Pending(ServerPlayer player, PortalCoreBlockEntity core, Destination destination, int totalTicks, Hold hold, @Nullable PortalDestination entry,
+                boolean resumed) {
             this.player = player;
+            this.resumed = resumed;
             this.core = core;
             this.destination = destination;
             this.totalTicks = totalTicks;
@@ -64,11 +68,12 @@ public final class PortalWarmup {
     }
 
     /** Starts the countdown; the portal's checks have passed and nothing has been charged yet. */
-    static void start(ServerPlayer player, PortalCoreBlockEntity core, Destination destination, int seconds, @Nullable Hold hold, @Nullable PortalDestination entry) {
+    static void start(ServerPlayer player, PortalCoreBlockEntity core, Destination destination, int seconds, @Nullable Hold hold, @Nullable PortalDestination entry,
+                      boolean resumed) {
         // B17, D139: a portal is one block thick, so a walking player would be through it at once: hold them where they
         // touched the field (or where the chooser held them).
         Hold at = hold != null ? hold : new Hold(player.position(), player.getYRot(), player.getXRot());
-        Pending p = new Pending(player, core, destination, seconds * 20, at, entry);
+        Pending p = new Pending(player, core, destination, seconds * 20, at, entry, resumed);
         PENDING.put(player.getUUID(), p);
         player.setDeltaMovement(Vec3.ZERO);
         BandPackets.sendWarmup(player, core.name(), p.totalTicks, p.ticksLeft, true);
@@ -119,7 +124,7 @@ public final class PortalWarmup {
                     Sounds.cancelled(player);
                     continue;
                 }
-                Portals.go(p.core, player, p.destination, null, true);
+                Portals.go(p.core, player, p.destination, null, true, null, p.resumed);
                 continue;
             }
             if (p.ticksLeft % 20 == 0) {

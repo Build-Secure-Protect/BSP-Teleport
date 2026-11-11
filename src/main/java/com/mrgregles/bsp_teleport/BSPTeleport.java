@@ -86,6 +86,11 @@ public class BSPTeleport {
         // B39: a player without access is refused during the login, so the proxy sends them on with no switch.
         MinecraftForge.EVENT_BUS.addListener(com.mrgregles.bsp_teleport.access.LoginCheck::onNegotiation);
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> com.mrgregles.bsp_teleport.access.LoginCheck.reset());
+        // T90: moves a start-event listener held (D212 to D216).
+        com.mrgregles.bsp_teleport.teleport.HeldMoves.install();
+        MinecraftForge.EVENT_BUS.addListener(com.mrgregles.bsp_teleport.teleport.HeldMoves::onServerTick);
+        MinecraftForge.EVENT_BUS.addListener(com.mrgregles.bsp_teleport.teleport.HeldMoves::onLoggedOut);
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> com.mrgregles.bsp_teleport.teleport.HeldMoves.clear());
         // T89: the API's copy of warps and spawns belongs to the world that just closed.
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStoppedEvent e) -> com.mrgregles.bsp_teleport.data.ApiSnapshot.clear());
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, TeleportService::onPlayerLoggedIn);

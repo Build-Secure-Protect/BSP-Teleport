@@ -580,3 +580,15 @@ Servers only (no protocol change). The new calls have no command of their own: s
 5. Run `/setspawn` somewhere else on a server, then look again from another server's panel: the new point shows within a few seconds (Redis), and within 5 minutes without it.
 6. Move a player from the panel to a warp on another server: they go through the proxy with no countdown, cost or cooldown, and land on the warp. Their `/back` returns them. Moving a player to a server they have no access to (access on, not an admin) lands them, then the access check sends them on to the lobby.
 7. B50 (needs a real steal and two players): on BSP-Stormfall, an admin places a totem and a second player starts stealing it. The admin goes to another server and types `/tppos <x y z> minecraft:overworld BSP-Stormfall` with a spot within 150 blocks of the totem. On arrival the admin gets "Your totem is being stolen: nothing can take you within 150 blocks of it" and lands at Stormfall's own `/setspawn` point (else its world spawn), not at the spot. Before the fix they landed at the spot. With the network spawn warp on BSP-Spawn and no `/setspawn` on Stormfall, they land at Stormfall's world spawn.
+
+## Teleports held for a question (API 3, T90, BSP-InventorySync T2), 2026-11-11
+
+Servers only. The question itself comes from BSP-InventorySync built against API 3 (its Compact Machine warning); without it nothing on this list asks anything, and every teleport behaves as before. The GameTests cover the event, the hold and the resume (`HeldMoveGameTests`).
+
+1. Without the new BSP-InventorySync: homes, warps, portals and border crossings work exactly as before.
+2. With it, carry a bound Compact Machine whose room is on this server and `/home` to a home on another server: the screen asks first. Go anyway: the warm-up runs and you go. Cancel: you stay, with no other message and no cooldown.
+3. The same through a portal to another server: while the screen is up the portal does not try again. Cancel and stay in the field: it does not fire until you step off it and back on. Go anyway after stepping out of the field: you still go.
+4. The same walking across a linked world border: after TRAVEL on Region Guard's question, the screen asks. Go anyway: you arrive on the other server standing on the ground. Cancel: you stay inside the border here.
+5. Leave the screen open for 30 seconds: it closes and nothing happens. Type `/home` again while it is open: the old question goes and a new one comes.
+6. A Region Guard trigger region (enter or timer) leading to another server asks the same way. The server stopping (SHUTDOWN trigger) never asks.
+7. Admin moves (`/tppos`, `/tphere`), the access bounce and the staff web panel never ask.

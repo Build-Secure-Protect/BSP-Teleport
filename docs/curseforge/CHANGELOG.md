@@ -1,10 +1,12 @@
 # BSP-Teleport (next version)
 
-Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer. Works with 3.8.x clients and servers (the network protocol and the Redis channel are unchanged); only the servers need it.
+Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer. Works with 3.8.x clients and servers (the network protocol and the Redis channel are unchanged); only the servers need it. Other mods see API version 3.
 
 ## Added
 
-**Warps and spawns for other mods.** API version 2. Other mods can now list every warp on the network, portal warps included, and find a server's `/setspawn` point. Both can be read from any thread. BSP-Server Utilities' staff web panel uses them to move a player to a warp or a server's spawn. `docs/API.md` now also says exactly what a forced teleport to another server does and skips. A `/setspawn` now tells the other servers at once.
+**Warps and spawns for other mods.** Other mods can now list every warp on the network, portal warps included, and find a server's `/setspawn` point. Both can be read from any thread. BSP-Server Utilities' staff web panel uses them to move a player to a warp or a server's spawn. `docs/API.md` now also says exactly what a forced teleport to another server does and skips. A `/setspawn` now tells the other servers at once.
+
+**Other mods can ask before a teleport.** Walking across a world's border into the next server, and the other Region Guard triggers that move a player to another server, now tell other mods first, like every other teleport, so they can stop it. A mod can also hold a teleport for up to 30 seconds while it asks the player, then carry it on or drop it. BSP-InventorySync uses this to warn a player who is about to leave a server carrying a Compact Machine whose room is there.
 
 ## Fixed
 

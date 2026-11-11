@@ -14,8 +14,11 @@ import java.util.function.BiConsumer;
  * {@code docs/API.md} says what a move to another server does on the way and on arrival.
  */
 public interface BspTeleportApi {
-    /** Raised whenever a method is added or changed. 2: {@link #warps()} and {@link #spawn(String)}. */
-    int API_VERSION = 2;
+    /**
+     * Raised whenever a method is added or changed. 2: {@link #warps()} and {@link #spawn(String)}. 3: on
+     * {@code TeleportStartEvent}, kind REGION with {@code cause()}, {@code defer()} with {@code HeldMove}, {@code resumed()}.
+     */
+    int API_VERSION = 3;
 
     static BspTeleportApi get() {
         return BspTeleportApiHolder.INSTANCE;

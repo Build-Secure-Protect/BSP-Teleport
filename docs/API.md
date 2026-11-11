@@ -6,7 +6,7 @@ Other mods compile against the package `com.mrgregles.bsp_teleport.api` only. Ev
 BspTeleportApi api = BspTeleportApi.get();   // available from the mod constructor on
 ```
 
-`BspTeleportApi.API_VERSION` is raised whenever a method is added or changed. It is **2**: version 2 added `warps()` and `spawn(server)` (and the record `WarpInfo`). Check it before calling them when your mod may meet an older BSP Teleport.
+`BspTeleportApi.API_VERSION` is raised whenever a method is added or changed. It is **3**. Version 2 added `warps()` and `spawn(server)` (and the record `WarpInfo`). Version 3 added, on `TeleportStartEvent`, the kind `REGION` with `cause()`, `defer()` with `HeldMove`, and `resumed()`. Check it before calling them when your mod may meet an older BSP Teleport.
 
 ## Forced moves
 
@@ -79,7 +79,29 @@ The Redis channel is `bsp_teleport:<redis.cluster>:v1`. Its number is the messag
 
 | Event | When | Cancel means |
 |---|---|---|
-| `TeleportStartEvent` | a player asked for a teleport (home, warp, spawn, back, random, request, `PORTAL` when they stepped into a portal (or chose a destination in one, Back included; with a portal warm-up it fires when the countdown starts and again when it ends), `TEAM` for a teammate from the band or BSP-Core's Team screen, or `ALLY` for an ally after they accepted); fired after the cooldown and region checks, before the warm-up; `player()`, `destination()`, `kind()` | the teleport is refused; `setReason(text)` tells the player why. Forced API moves do not fire it. |
+| `TeleportStartEvent` | a player asked for a teleport (home, warp, spawn, back, random, request, `PORTAL` when they stepped into a portal (or chose a destination in one, Back included; with a portal warm-up it fires when the countdown starts and again when it ends), `TEAM` for a teammate from the band or BSP-Core's Team screen, `ALLY` for an ally after they accepted, or `REGION` when a Region Guard trigger moves them to another server); fired after the cooldown and region checks, before the warm-up; `player()`, `destination()`, `kind()`, `cause()`, `resumed()` | the teleport is refused; `setReason(text)` tells the player why. Or `defer()` holds it (below). |
+
+Not fired for: forced API moves, admin moves, the access bounce, Region Guard's SHUTDOWN trigger and BSP-Core's cross-server Recall.
+
+### Region Guard trigger moves (API 3)
+
+A Region Guard trigger that sends a player to another server posts the event with kind `REGION`. `cause()` is `ENTER`, `EXIT`, `TIMER` or `EDGE` (walking across a world's border into the next server); it is empty for every other kind. Access is checked first (a player without access gets the pop-up, and USE NOW carries on into the event), then the event, then the forced move. A cancelled `REGION` move leaves the player where they are: at an edge Region Guard has already kept them inside the border. Its reason, if any, is shown.
+
+### Holding a move (API 3)
+
+A listener that wants to ask the player first calls `event.defer()`. The move is refused for now with no message, and the call returns a `HeldMove` (calling it again returns the same one):
+
+| Call | What |
+|---|---|
+| `resume()` | carries the move on: it runs again from the start, every check included (cooldown, access, raid, region flags, portal rules), posts the event again with `resumed()` true, then the warm-up and the charges. A later check can still refuse it with its own message. False, doing nothing, when the hold is no longer live. |
+| `drop()` | ends the hold without moving the player. Nothing was charged. |
+| `isLive()` | true until the move is resumed or dropped, `HeldMove.HOLD_SECONDS` (**30**) pass, a newer move by the same player replaces it, or the player logs out or dies. Close a confirm screen once it turns false. |
+
+`event.deferred()` says whether a listener held this post. Call the `HeldMove` methods on the server thread, after the event has returned. `resumed()` stays true on every later post of a resumed move (a portal's warm-up posts again at its end), so a listener that lets `resumed()` events through never asks twice. While a portal move is held, that portal does not try the player again. Resumed, the portal move goes even if the player stepped out of the field, as long as the portal still exists, with a warm-up holding them where they stand. Ended any other way, the portal waits until the player steps off its field.
+
+30 seconds keeps a border crossing on Region Guard's ground spot, which it keeps for 60 seconds from the moment the player chose to travel.
+
+Known gaps: a resumed `TEAM` move does not tell the teammate the player is on the way, and a resumed `ALLY` warm-up is not cut short when the alliance ends meanwhile (the ally check still runs before the move itself).
 
 ## Region Guard
 

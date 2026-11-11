@@ -57,6 +57,41 @@ public final class RegionGuard {
     /** Seconds of arrival protection for a Region Guard trigger landing (edge travel lands at a guessed height). */
     public static final int TRIGGER_PROTECT_SECONDS = 3;
 
+    /**
+     * A Region Guard trigger moving a player to another server ({@code cause} ENTER, EXIT, TIMER, EDGE or SHUTDOWN).
+     * D186: access is checked first, so a player without it stays here and gets the pop-up; USE NOW carries on with this
+     * same move (D187). T90 (D210, D211): then, except for SHUTDOWN, {@code TeleportStartEvent} with kind REGION and the
+     * cause; cancelled, the player stays where they are (Region Guard has already kept them inside the border at an
+     * edge), and held, a listener may carry it on. Then the forced move.
+     */
+    public static void triggerMove(ServerPlayer player, Destination destination, String cause, boolean resumed) {
+        boolean shutdown = "SHUTDOWN".equals(cause);
+        if (!shutdown) {
+            com.mrgregles.bsp_teleport.teleport.HeldMoves.newMove(player); // D216
+        }
+        if (!com.mrgregles.bsp_teleport.access.AccessService.mayEnter(player, destination.server())) {
+            com.mrgregles.bsp_teleport.access.AccessService.deny(player, com.mrgregles.bsp_teleport.access.AccessGrant.Kind.SERVER, destination.server(),
+                    () -> triggerMove(player, destination, cause, resumed));
+            return;
+        }
+        if (!shutdown) {
+            com.mrgregles.bsp_teleport.api.event.TeleportStartEvent event = new com.mrgregles.bsp_teleport.api.event.TeleportStartEvent(player, destination,
+                    com.mrgregles.bsp_teleport.teleport.TeleportKind.REGION.name(), cause, resumed);
+            com.mrgregles.bsp_teleport.teleport.HeldMoves.Outcome outcome = com.mrgregles.bsp_teleport.teleport.HeldMoves.post(event,
+                    () -> triggerMove(player, destination, cause, true), null);
+            if (outcome == com.mrgregles.bsp_teleport.teleport.HeldMoves.Outcome.HELD) {
+                return;
+            }
+            if (outcome == com.mrgregles.bsp_teleport.teleport.HeldMoves.Outcome.REFUSED) {
+                if (!event.reason().isEmpty()) {
+                    player.displayClientMessage(net.minecraft.network.chat.Component.literal(event.reason()), false);
+                }
+                return;
+            }
+        }
+        BspTeleportApi.get().teleport(player, destination);
+    }
+
     /** This world's Region Guard border as {minX, minZ, maxX, maxZ}, or null when it has none or Region Guard is absent or older. */
     @Nullable
     public static double[] border(ServerLevel level) {
@@ -204,16 +239,8 @@ public final class RegionGuard {
             event.setCanceled(true);
             Destination destination = new Destination(event.destinationServer(), event.destinationWorld(),
                     event.x(), event.y(), event.z(), event.message()).withProtect(TRIGGER_PROTECT_SECONDS);
-            ServerPlayer player = event.player();
-            // D186 (B46): checked before leaving, so a player without access stays here and gets the pop-up, rather
-            // than crossing, being bounced to the lobby and maybe losing the pop-up in the switch. USE NOW in it
-            // carries on with this same move (D187).
-            if (!com.mrgregles.bsp_teleport.access.AccessService.mayEnter(player, destination.server())) {
-                com.mrgregles.bsp_teleport.access.AccessService.deny(player, com.mrgregles.bsp_teleport.access.AccessGrant.Kind.SERVER, destination.server(),
-                        () -> BspTeleportApi.get().teleport(player, destination));
-                return;
-            }
-            BspTeleportApi.get().teleport(player, destination);
+            // D186 (B46) and T90: access first, then the start event, then the move; see triggerMove.
+            triggerMove(event.player(), destination, event.cause().name(), false);
         }
 
         /** A landing announced by another server for a player heading here. */
