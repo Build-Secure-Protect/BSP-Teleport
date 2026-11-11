@@ -190,7 +190,7 @@ Behind a proxy, every server switch looks to a backend like a leave and a join, 
 
 **BSP-RankUp** (optional). RankUp's ranks are LuckPerms groups, so a rung's name is a rank rule on any portal or warp: "Warden or better" gates the portal to the arena.
 
-**BSP-InventorySync** (optional). On every server switch this mod tells BSP-InventorySync to start saving the inventory just before the player leaves, after BSP-Core has taken the totems, so the next server has it ready and the arrival freeze is shorter.
+**BSP-InventorySync** (optional). On every server switch this mod tells BSP-InventorySync to start saving the inventory just before the player leaves, after BSP-Core has taken the totems, so the next server has it ready and the arrival freeze is shorter. Before a player's own teleport to another server, including walking across a world's border, BSP-InventorySync can stop it or hold it while it asks the player something first (its Compact Machine warning).
 
 **BSP-Velocity Additions** (on the proxy). Prints the network's one join and leave line, and sends a player back to the server they were last on; this mod's landings wait for them there.
 

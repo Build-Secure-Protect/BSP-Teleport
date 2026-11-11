@@ -1,4 +1,4 @@
-# BSP-Teleport (next version)
+# BSP-Teleport 3.9.0
 
 Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer. Works with 3.8.x clients and servers (the network protocol and the Redis channel are unchanged); only the servers need it. Other mods see API version 3.
 
