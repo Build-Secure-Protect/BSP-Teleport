@@ -5,7 +5,7 @@
 **Homes, warps, portals, team and ally teleports and server access across the Build Secure Protect network.** Every player gets a Teleport Band on their hotbar that takes them home, to a warp, to a friend, to a teammate, to an ally or to a random spot on any server in the network. Admins build walk-through portals with hangar doors, and sell access to servers, regions, portals and warps with Access Tokens from an Access Shop. Built around [BSP-Core](https://www.curseforge.com/minecraft/mc-mods/bsp-core)'s Shatter Totem: your totem travels with you, and nothing here can take you into a raid for free.
 
 - Minecraft 1.20.1, Forge 47 or newer, Java 17. Needed on the client and the server, and both must run the same version.
-- Requires BSP-Core 1.10.1 or newer. BSP-Region Guard, BSP-RankUp, BSP-InventorySync and LuckPerms are optional and switch more on. Made to sit behind BSP-Velocity Additions on the proxy.
+- Requires BSP-Core 1.10.1 or newer. BSP-Region Guard, BSP-RankUp, BSP-InventorySync, BSP-Server Utilities and LuckPerms are optional and switch more on. Made to sit behind BSP-Velocity Additions on the proxy.
 - Made for a Velocity network of Mohist backends with Proxy Compatible Forge, one MySQL database and one Redis. Plain Forge backends work too, using the MySQL driver in BSP-Core's full jar. Runs on a single server with no database too, and in a single-player or LAN world the network features switch off by themselves, whatever the config says.
 - MIT licence, source on [GitHub](https://github.com/Build-Secure-Protect/BSP-Teleport).
 
@@ -191,6 +191,8 @@ Behind a proxy, every server switch looks to a backend like a leave and a join, 
 **BSP-RankUp** (optional). RankUp's ranks are LuckPerms groups, so a rung's name is a rank rule on any portal or warp: "Warden or better" gates the portal to the arena.
 
 **BSP-InventorySync** (optional). On every server switch this mod tells BSP-InventorySync to start saving the inventory just before the player leaves, after BSP-Core has taken the totems, so the next server has it ready and the arrival freeze is shorter. Before a player's own teleport to another server, including walking across a world's border, BSP-InventorySync can stop it or hold it while it asks the player something first (its Compact Machine warning).
+
+**BSP-Server Utilities** (optional, on the client). With its Streamer Mode, the stream picture shows the band, the portal screen and the portal's destination chooser with their coordinates replaced by `• • •` when the streamer hides them, while the player's own window keeps the numbers.
 
 **BSP-Velocity Additions** (on the proxy). Prints the network's one join and leave line, and sends a player back to the server they were last on; this mod's landings wait for them there.
 

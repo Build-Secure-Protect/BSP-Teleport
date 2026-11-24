@@ -76,6 +76,12 @@ public final class TeleportService implements BspTeleportApi {
         }
     }
 
+    /** When the player logged in here (wall clock, ms), or null when they are not online here. */
+    @javax.annotation.Nullable
+    public static Long loginAt(UUID player) {
+        return LOGIN_AT.get(player);
+    }
+
     public static void onPlayerLoggedOut(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
         LOGIN_AT.remove(event.getEntity().getUUID());
         READY_AT.remove(event.getEntity().getUUID());
@@ -318,6 +324,11 @@ public final class TeleportService implements BspTeleportApi {
     }
 
     private static final Map<UUID, Departure> DEPARTING = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** PR20: the player's held departure is dropped, so the switch it was holding never starts. */
+    public static void forgetDeparture(UUID id) {
+        DEPARTING.remove(id);
+    }
 
     /** Whether the player is being held before a switch (B21). */
     public static boolean isDeparting(ServerPlayer player) {

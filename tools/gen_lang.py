@@ -188,6 +188,8 @@ MESSAGES = {
     "portal.random_here": "random here",
     "portal.random_on": "random on %s",
     "portal.position_at": "position %s, %s, %s",
+    # SU-TP2: the portal chooser in the stream picture while Streamer Mode hides portal coordinates.
+    "portal.position_hidden": "position %s",
     "portal.portal_gone": "a portal that is gone",
     "portal.needs_access": "needs access to %s",
     "portal.needs_access_token": "needs access to %s (%s)",
@@ -325,6 +327,8 @@ OTHER = {
     "screen.bsp_teleport.band.map_help": "The worlds and where their borders lead. Click one.",
     "screen.bsp_teleport.band.map_loading": "Loading the map...",
     "screen.bsp_teleport.band.map_empty": "No servers to show.",
+    # SU-TP2: drawn instead of the x, y, z while Streamer Mode (BSP-Server Utilities) hides them from the stream.
+    "screen.bsp_teleport.coords_hidden": "\u2022 \u2022 \u2022",
     "screen.bsp_teleport.band.map_pick": "Click a server to see how to get there.",
     "screen.bsp_teleport.band.map_here": "You are here",
     "screen.bsp_teleport.band.map_online": "%s online",

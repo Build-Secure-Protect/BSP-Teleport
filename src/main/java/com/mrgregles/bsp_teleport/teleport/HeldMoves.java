@@ -112,6 +112,14 @@ public final class HeldMoves {
         }
     }
 
+    /** PR20: drops the player's held move, as a new move would (the poster's clean-up runs; nothing is paid back). */
+    public static void forget(UUID id) {
+        Hold h = HELD.get(id);
+        if (h != null) {
+            h.end(false);
+        }
+    }
+
     /** When the server stops: nothing carries over to the next world. */
     public static void clear() {
         HELD.clear();

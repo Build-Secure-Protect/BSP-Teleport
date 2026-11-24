@@ -110,6 +110,11 @@ public final class PortalChooser {
         }
     }
 
+    /** PR20: drops the player's open portal choice, silently. */
+    public static void forget(UUID id) {
+        PENDING.remove(id);
+    }
+
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         PENDING.remove(event.getEntity().getUUID());
     }

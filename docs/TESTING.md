@@ -592,3 +592,27 @@ Servers only. The question itself comes from BSP-InventorySync built against API
 5. Leave the screen open for 30 seconds: it closes and nothing happens. Type `/home` again while it is open: the old question goes and a new one comes.
 6. A Region Guard trigger region (enter or timer) leading to another server asks the same way. The server stopping (SHUTDOWN trigger) never asks.
 7. Admin moves (`/tppos`, `/tphere`), the access bounce and the staff web panel never ask.
+
+## Player reset (BSP-Core's `/bsp player reset`, PR20), 2026-11-24
+
+Servers only, with the BSP-Core that adds `/bsp player reset`. The GameTests cover the local forgetting, the shared delete being asked for on every server, a player online through the reset and one who logged in since, repeats, a dead player and the listener's reflection (`PlayerResetGameTests`); the database rows, the Redis notices and the moves are this list's job.
+
+1. Give a test player two homes (one public), a server access grant and a tpa ignore (`/tpignore`), and have them log out on another server than the one you will type on.
+2. On server A, `/bsp player reset <name>` then `... confirm`. Every server's log says "Player reset of <name> ... forgotten here" (A's with "(typed here)") and then "... their rows from before the reset deleted from the database". An error "deleting their rows from the database failed ... Run the reset again." means the database was out of reach.
+3. In MySQL, `bsptp_users`, `bsptp_homes`, `bsptp_access_grants` and `bsptp_pending` have no row for their uuid. `bsptp_warps` and `bsptp_portals` are unchanged.
+4. The player logs in anywhere: they land at the network spawn ("is new to the network" in the log), `/homes` is empty, the public home is gone from the public list, with access on they get the main-server choice again, and tpa requests reach them.
+5. Online during the reset (on A, then again on another server B): about five seconds later they are moved to the network spawn ("was reset while online" in the log). Their homes list and access HUD are empty on every server. `bsptp_users` has their row again, with only the name and server filled in. Dead during the reset: they are moved there after they respawn.
+6. A server reached late: stop server C, reset the player on A, have them log in on A and set a home, then start C again. C's log shows the reset ("forgotten here" and the database line), and the new home is still in `/homes`. Restarting C once more does not run it again.
+7. With an older BSP-Core: the log says "This BSP-Core has no player reset event" at start; nothing else changes.
+
+## Coordinates hidden from a stream (BSP-Server Utilities' Streamer Mode, SU-TP2), 2026-11-24
+
+Client only, with BSP-Server Utilities 0.22.0 or newer on the client and OBS capturing its "BSP Stream" window (or Spout2 on Windows). The GameTests cover the question to Server Utilities (`StreamerModeGameTests`: missing class, wrong signature, a fresh answer on every draw, a throw answering false) and the chooser's text losing its x, y, z after the packet; the drawing is this list's job.
+
+1. Without BSP-Server Utilities: the band's HOMES and WARPS rows, the TEAM tab's ALLIES side and the portal screen show their x, y, z as before.
+2. With it, Streamer Mode on, and in its menu "Teleport band: coordinates" set to HIDDEN. Open the band (HOMES). In the BSP Stream picture, each home shows its server and world and then `• • •` where the numbers were. From the second frame on the band shows in the stream, not the "Menu hidden" card. Your own window shows the numbers.
+3. WARPS: the same, with the price after the dots. TEAM, ALLIES side (switch from MY TEAM; the MY TEAM roster never shows positions): an online ally whose team shares positions shows the world name then `• • •`.
+4. Streamer Mode's BSP-Teleport page no longer shows the gold "until BSP-Teleport updates" line for the band item once the band has been open, and for the portal item once a portal screen has been open. Server Utilities remembers this only until the game closes: after a restart the gold line is back until each screen is opened once (not a fault).
+5. Set "Portal screen: position" to HIDDEN and open a portal's screen. In the stream the footer reads "server  world  • • •". On DESTINATION, pick PORTAL and click a portal: its detail line ends in `• • •`. A POSITION destination without a label reads "Position • • •"; click it to rename and the grey hint in the box reads the same. A label you typed shows as typed. Your own window shows all the numbers.
+6. Still with "Portal screen: position" HIDDEN, give a portal two destinations, one a POSITION without a label and one a warp, and step into it. In the stream the chooser's position row reads "position • • •" and "position • • • on <server>" under it; the warp row is unchanged. Give the position destination a label: the label shows, and the line under it still reads "position • • • on <server>". Your own window shows the numbers.
+7. Set both items to SHOWN: the stream shows the numbers again. Streamer Mode off: no change anywhere.

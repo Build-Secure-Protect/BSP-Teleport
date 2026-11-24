@@ -98,6 +98,8 @@ public class BSPTeleport {
         MinecraftForge.EVENT_BUS.addListener(TeleportService::onServerTick);
         MinecraftForge.EVENT_BUS.addListener(com.mrgregles.bsp_teleport.teleport.NetworkSpawn::onPlayerLoggedIn);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOW, com.mrgregles.bsp_teleport.teleport.NetworkSpawn::onRespawn);
+        // PR20: a player reset while dead is placed at the network spawn after their respawn.
+        MinecraftForge.EVENT_BUS.addListener(com.mrgregles.bsp_teleport.teleport.PlayerResets::onRespawn);
         MinecraftForge.EVENT_BUS.addListener(TeleportRequests::onServerTick);
         MinecraftForge.EVENT_BUS.addListener(com.mrgregles.bsp_teleport.team.TeamTeleports::onServerTick);
         MinecraftForge.EVENT_BUS.addListener(com.mrgregles.bsp_teleport.team.TeamTeleports::onLoggedOut);

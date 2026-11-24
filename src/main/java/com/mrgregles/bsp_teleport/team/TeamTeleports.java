@@ -130,6 +130,11 @@ public final class TeamTeleports {
         }
     }
 
+    /** PR20: drops the player's unanswered team teleport ask. */
+    public static void forget(UUID id) {
+        WAITING.remove(id);
+    }
+
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         WAITING.remove(event.getEntity().getUUID());
     }

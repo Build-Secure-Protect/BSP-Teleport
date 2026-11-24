@@ -1,6 +1,7 @@
 package com.mrgregles.bsp_teleport.client;
 
 import com.mrgregles.bsp_teleport.ClientConfig;
+import com.mrgregles.bsp_teleport.compat.ServerUtilities;
 import com.mrgregles.bsp_teleport.portal.PortalColour;
 import com.mrgregles.bsp_teleport.portal.PortalScreenAction;
 import com.mrgregles.bsp_teleport.portal.PortalScreenData;
@@ -52,6 +53,8 @@ public class PortalScreen extends Screen {
     private final List<Hit> hits = new ArrayList<>();
     private EditBox box1, box2, nameBox;
     private boolean boxesFilled;
+    /** SU-TP2: this frame's answer from Server Utilities' Streamer Mode; never kept past the frame. */
+    private boolean hideCoords;
     /** The portal name last put in the DESTINATION tab's name box, so a new name from the server replaces it once. */
     private String nameShown;
 
@@ -117,6 +120,9 @@ public class PortalScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        // SU-TP2: asked on every draw, the player's own window included (it answers false there): Server Utilities draws
+        // this screen a second time for the stream, and the first question is how it learns we hide the numbers ourselves.
+        hideCoords = ServerUtilities.hidesNow(ServerUtilities.PORTAL_COORDINATES);
         renderBackground(g);
         g.pose().pushPose();
         g.pose().scale(scale, scale, 1f);
@@ -286,6 +292,10 @@ public class PortalScreen extends Screen {
                 }
             }
             if (editing == i && !ro()) {
+                if (d.label().isEmpty()) {
+                    // The grey hint in the box is a position destination's own name, so it follows the stream too.
+                    box1.setSuggestion(shown(d));
+                }
                 String set = Component.translatable("screen.bsp_teleport.portal.set").getString();
                 int setW = (int) (font.width(set) * 0.75f) + 8;
                 box1.setX(listX + 14);
@@ -299,13 +309,13 @@ public class PortalScreen extends Screen {
                     box1.visible = false;
                 });
             } else {
-                small(g, clip(d.shown(), bx - listX - 18), listX + 14, ry + 2, up ? TEXT : MUTED);
+                small(g, clip(shown(d), bx - listX - 18), listX + 14, ry + 2, up ? TEXT : MUTED);
                 if (!ro()) {
                     int idx = i;
                     hits.add(new Hit(listX + 12, ry, Math.max(10, bx - listX - 12), 11, () -> {
                         editing = idx;
                         box1.setValue(d.label());
-                        box1.setSuggestion(d.label().isEmpty() ? d.shown() : "");
+                        box1.setSuggestion(d.label().isEmpty() ? shown(d) : "");
                         box1.visible = true;
                         setFocused(box1);
                     }));
@@ -373,9 +383,19 @@ public class PortalScreen extends Screen {
     }
 
     /** "BSP-SafeRoom  minecraft:overworld  4, 65, -90" from a portal row id ({@code server|world|x,y,z}). */
-    private static String where(String rowId) {
+    private String where(String rowId) {
         String[] p = rowId.split("\\|", 3);
-        return p.length < 3 ? rowId : p[0] + "  " + p[1] + "  " + p[2].replace(",", ", ");
+        return p.length < 3 ? rowId : p[0] + "  " + p[1] + "  " + (hideCoords ? hidden() : p[2].replace(",", ", "));
+    }
+
+    /** A destination's text in the list: a position destination without a label has its x, y, z in it (SU-TP2). */
+    private String shown(PortalScreenData.DestEntry d) {
+        return hideCoords && d.label().isEmpty() && "POSITION".equals(d.kind())
+                ? Component.translatable("screen.bsp_teleport.portal.kind.position").getString() + " " + hidden() : d.shown();
+    }
+
+    private static String hidden() {
+        return Component.translatable("screen.bsp_teleport.coords_hidden").getString();
     }
 
     /** A picker row in the left column of the DESTINATION tab. */
@@ -725,7 +745,8 @@ public class PortalScreen extends Screen {
     private void drawFooter(GuiGraphics g) {
         int y = top + H - 20;
         g.fill(left + 10, y - 2, left + W - 10, y - 1, DIM);
-        small(g, clip(data.server() + "  " + data.world() + "  " + data.pos().getX() + ", " + data.pos().getY() + ", " + data.pos().getZ(), W - 20), left + 10, y + 2, MUTED);
+        String xyz = hideCoords ? hidden() : data.pos().getX() + ", " + data.pos().getY() + ", " + data.pos().getZ();
+        small(g, clip(data.server() + "  " + data.world() + "  " + xyz, W - 20), left + 10, y + 2, MUTED);
         String frame = data.width() > 0 ? Component.translatable("screen.bsp_teleport.portal.frame", data.width(), data.height(), data.cells()).getString()
                 : Component.translatable("screen.bsp_teleport.portal.no_frame").getString();
         small(g, clip(frame, W - 60), left + 10, y + 10, MUTED);

@@ -1,3 +1,13 @@
+# BSP-Teleport 3.9.2
+
+Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer; the player reset needs BSP-Core 1.23.0 and only the servers. Hiding coordinates from a stream needs only the client, with BSP-Server Utilities 0.22.0 or newer. Works with 3.9.0 clients and servers (the network protocol is unchanged).
+
+## Added
+
+**BSP-Core's player reset reaches BSP-Teleport.** When an admin resets a player with `/bsp player reset <name>`, BSP-Teleport forgets them on every server: their homes, server and region access, `/back` spot, cooldown, logout spot, tpa ignore and open tpa requests. Their next login counts as their first on the network, so they start at the network spawn. A player online during the reset is moved there a few seconds later, or after their respawn if they are dead. Warps and portals stay. With an older BSP-Core nothing changes.
+
+**Coordinates hidden from a stream.** With BSP-Server Utilities' Streamer Mode on and "Teleport band: coordinates" or "Portal screen: position" hidden, the stream shows the band and the portal screen with `• • •` where the x, y, z would be, instead of hiding the whole screen. The card you get on stepping into a portal with several destinations hides a position destination's x, y, z the same way. Server and world names stay. Your own window still shows the numbers. Without BSP-Server Utilities nothing changes.
+
 # BSP-Teleport 3.9.0
 
 Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer. Works with 3.8.x clients and servers (the network protocol and the Redis channel are unchanged); only the servers need it. Other mods see API version 3.

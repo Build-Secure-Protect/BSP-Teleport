@@ -355,6 +355,21 @@ public final class Storage {
         submit(s -> s.deleteWarp(name), Messenger::warpsChanged);
     }
 
+    /**
+     * PR20, on every server the reset reaches: deletes the player's rows from before {@code cutoffMs} (user, homes,
+     * access grants, pending landing) in one transaction, see {@link MySqlStore#forgetPlayer}. Once it commits, tells
+     * the other servers to read that player's homes and access again and runs {@code done} here; a failure runs
+     * {@code failed}. Both on the server thread; neither without the database. Writes queued after this one follow it.
+     */
+    public static void forgetPlayer(UUID uuid, long cutoffMs, @Nullable String rejoinName, boolean fresh, Runnable done, Consumer<Exception> failed) {
+        String server = TeleportConfig.serverName();
+        submit(s -> s.forgetPlayer(uuid, cutoffMs, rejoinName, server, fresh), () -> {
+            Messenger.homesChanged(uuid);
+            Messenger.accessChanged(uuid.toString());
+            done.run();
+        }, failed);
+    }
+
     public static void wipeHomes() {
         submit(MySqlStore::deleteAllHomes);
     }
@@ -413,8 +428,12 @@ public final class Storage {
         submit(work, null);
     }
 
-    /** Runs a write on the worker; {@code afterWrite} runs on the server thread once it succeeded. */
     private static void submit(Work work, @Nullable Runnable afterWrite) {
+        submit(work, afterWrite, null);
+    }
+
+    /** Runs a write on the worker; {@code afterWrite} runs on the server thread once it succeeded, {@code onError} if it failed. */
+    private static void submit(Work work, @Nullable Runnable afterWrite, @Nullable Consumer<Exception> onError) {
         MySqlStore s = store;
         ExecutorService w = worker;
         if (s == null || w == null) {
@@ -426,6 +445,9 @@ public final class Storage {
             } catch (Exception e) {
                 BSPTeleport.LOGGER.error("Storage write failed: {}", e.toString());
                 status = "mysql: last write failed, " + e.getMessage();
+                if (onError != null) {
+                    onServer(() -> onError.accept(e));
+                }
                 return;
             }
             if (afterWrite != null) {

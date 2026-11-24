@@ -357,6 +357,22 @@ public final class TeleportRequests {
     }
 
     /** Names a player can send a request to: this server's and the network's. */
+    /** PR20: drops the open request to the player and every one they sent; true when there was any. */
+    public static boolean forget(String name) {
+        String key = name.toLowerCase(java.util.Locale.ROOT);
+        return OPEN.keySet().removeIf(k -> k.equals(key)) | OPEN.values().removeIf(r -> r.fromName().equalsIgnoreCase(name));
+    }
+
+    /** GameTests only: opens a /tpa from {@code fromName} to {@code targetName}, as one from another server would be. */
+    public static void testOpen(String targetName, String fromName, Position at) {
+        OPEN.put(targetName.toLowerCase(java.util.Locale.ROOT), new Request(fromName, "BSP-Elsewhere", at, false, System.currentTimeMillis() + 60_000L));
+    }
+
+    /** GameTests only: whether a request to {@code targetName} is open. */
+    public static boolean hasOpen(String targetName) {
+        return OPEN.containsKey(targetName.toLowerCase(java.util.Locale.ROOT));
+    }
+
     public static java.util.List<String> suggestions(MinecraftServer server) {
         return PlayerDirectory.allNames(server);
     }

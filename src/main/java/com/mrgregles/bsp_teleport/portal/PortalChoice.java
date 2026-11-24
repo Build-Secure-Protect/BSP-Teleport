@@ -2,6 +2,8 @@ package com.mrgregles.bsp_teleport.portal;
 
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +27,40 @@ public record PortalChoice(Component portal, List<Option> options) {
 
     public boolean isClose() {
         return options.isEmpty();
+    }
+
+    /** The server's name for a position destination, "position x, y, z" ({@code Portals.ownName}). */
+    public static final String POSITION_AT = "message.bsp_teleport.portal.position_at";
+    /** What the stream picture shows in its place: "position • • •" (SU-TP2). */
+    public static final String POSITION_HIDDEN = "message.bsp_teleport.portal.position_hidden";
+
+    /**
+     * A copy of a label or detail line with every "position x, y, z" piece swapped for "position • • •", anywhere in it
+     * (inside "%s on %s" too), for the stream picture while Streamer Mode hides portal coordinates (SU-TP2). Styles,
+     * siblings and every other piece stay as they are; a label an admin typed has no such piece and comes back the same.
+     */
+    public static Component hidePositions(Component c) {
+        MutableComponent out;
+        if (c.getContents() instanceof TranslatableContents t) {
+            if (POSITION_AT.equals(t.getKey())) {
+                out = Component.translatable(POSITION_HIDDEN, Component.translatable("screen.bsp_teleport.coords_hidden"));
+            } else {
+                Object[] args = t.getArgs().clone();
+                for (int i = 0; i < args.length; i++) {
+                    if (args[i] instanceof Component a) {
+                        args[i] = hidePositions(a);
+                    }
+                }
+                out = Component.translatableWithFallback(t.getKey(), t.getFallback(), args);
+            }
+        } else {
+            out = MutableComponent.create(c.getContents());
+        }
+        out.setStyle(c.getStyle());
+        for (Component sibling : c.getSiblings()) {
+            out.append(hidePositions(sibling));
+        }
+        return out;
     }
 
     public void encode(FriendlyByteBuf buf) {

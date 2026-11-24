@@ -455,6 +455,19 @@ public final class Teleports {
         }
     }
 
+    /**
+     * PR20: forgets the player's warm-up, cooldown, /back spot and the /tpnow leftovers on this server. A payment the
+     * bank is answering right now is left to finish (its refund path needs the mark).
+     */
+    public static void forget(UUID id) {
+        PENDING.remove(id);
+        COOLDOWN_UNTIL.remove(id);
+        BACK.remove(id);
+        REFUSED.remove(id);
+        RETRY.remove(id);
+        SKIP_NEXT.remove(id);
+    }
+
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         PENDING.remove(event.getEntity().getUUID());
         // T80: maps that only ever grew. Running cooldowns stay (without MySQL this map is the only copy); /back stays too.

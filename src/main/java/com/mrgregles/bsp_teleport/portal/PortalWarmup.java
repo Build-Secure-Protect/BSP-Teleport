@@ -149,6 +149,11 @@ public final class PortalWarmup {
         }
     }
 
+    /** PR20: drops the player's portal warm-up, silently. */
+    public static void forget(UUID id) {
+        PENDING.remove(id);
+    }
+
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         PENDING.remove(event.getEntity().getUUID());
     }

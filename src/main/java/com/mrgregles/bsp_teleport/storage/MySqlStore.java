@@ -306,6 +306,55 @@ final class MySqlStore implements AutoCloseable {
         }
     }
 
+    /**
+     * PR20: the player's rows from before {@code cutoffMs}, all or none: the user row last written before it, homes made
+     * before it, access grants given before it, a landing written before it. Bounded so any server may run it at any
+     * time: what the new player made since stays. With {@code rejoinName}, a player online through the reset gets their
+     * user row back, written at {@code cutoffMs} or later so another server's delete leaves it; {@code fresh} clears its
+     * cooldown, /back, logout spot and ignore (the old player's).
+     */
+    void forgetPlayer(UUID uuid, long cutoffMs, @Nullable String rejoinName, String server, boolean fresh) throws SQLException {
+        Connection c = conn();
+        boolean auto = c.getAutoCommit();
+        c.setAutoCommit(false);
+        try {
+            for (String sql : new String[]{"DELETE FROM " + t("users") + " WHERE uuid = ? AND updated_ms < ?",
+                    "DELETE FROM " + t("homes") + " WHERE owner = ? AND created_ms < ?",
+                    "DELETE FROM " + t("access_grants") + " WHERE uuid = ? AND granted_ms < ?",
+                    "DELETE FROM " + t("pending") + " WHERE uuid = ? AND created_ms < ?"}) {
+                try (PreparedStatement ps = c.prepareStatement(sql)) {
+                    ps.setString(1, uuid.toString());
+                    ps.setLong(2, cutoffMs);
+                    ps.executeUpdate();
+                }
+            }
+            if (rejoinName != null) {
+                String reset = fresh ? ", cooldown_until = 0, back = NULL, offline = NULL, ignoring = FALSE" : "";
+                try (PreparedStatement ps = c.prepareStatement("INSERT INTO " + t("users") + " (uuid, name, last_server, updated_ms) VALUES (?, ?, ?, ?) "
+                        + "ON DUPLICATE KEY UPDATE name = VALUES(name), last_server = VALUES(last_server), updated_ms = GREATEST(updated_ms, VALUES(updated_ms))" + reset)) {
+                    ps.setString(1, uuid.toString());
+                    ps.setString(2, rejoinName);
+                    ps.setString(3, server);
+                    ps.setLong(4, Math.max(System.currentTimeMillis(), cutoffMs));
+                    ps.executeUpdate();
+                }
+            }
+            c.commit();
+        } catch (SQLException e) {
+            try {
+                c.rollback();
+            } catch (SQLException ignored) {
+                // the connection is gone; the server dropped the transaction with it
+            }
+            throw e;
+        } finally {
+            try {
+                c.setAutoCommit(auto);
+            } catch (SQLException ignored) {
+            }
+        }
+    }
+
     void deleteAllHomes() throws SQLException {
         try (Statement st = conn().createStatement()) {
             st.executeUpdate("DELETE FROM " + t("homes"));

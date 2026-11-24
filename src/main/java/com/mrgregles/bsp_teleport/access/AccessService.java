@@ -494,6 +494,24 @@ public final class AccessService {
         Storage.reloadAccessCounts();
     }
 
+    /**
+     * PR20: forgets the player's grants, rent warnings and a refused trip on this server (the world save's copy goes
+     * with {@link TeleportData#forgetPlayer}), unless they are {@code stillHere} (logged in since the reset: the new
+     * player, whose grants the database read gives back). The counts are read again and an online player's HUD is sent.
+     */
+    public static void forget(MinecraftServer server, UUID uuid, boolean stillHere) {
+        if (!stillHere) {
+            GRANTS.remove(uuid);
+            WARNED.remove(uuid);
+            TRIPS.remove(uuid);
+        }
+        refreshCounts(server);
+        ServerPlayer online = server.getPlayerList().getPlayer(uuid);
+        if (online != null) {
+            sync(online);
+        }
+    }
+
     // Arrivals and the lobby (D68, D69)
 
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {

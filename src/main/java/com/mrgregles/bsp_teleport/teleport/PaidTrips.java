@@ -63,6 +63,11 @@ public final class PaidTrips {
         }
     }
 
+    /** PR20: stops watching the player's paid move; what they paid is not given back (it would go to the new player). */
+    public static void forget(UUID id) {
+        TRIPS.remove(id);
+    }
+
     /** Leaving after the proxy was asked is the move; leaving before is not, and what they paid goes back. */
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         Trip t = TRIPS.remove(event.getEntity().getUUID());

@@ -94,6 +94,16 @@ public final class PendingLandings {
         return server == null || server.isEmpty() || server.equalsIgnoreCase(here);
     }
 
+    /** PR20: drops a landing announced for the player through a message store (the shared table's row is the origin's to delete). */
+    public static boolean forget(UUID uuid) {
+        return PENDING.remove(uuid) != null;
+    }
+
+    /** GameTests only: whether a landing from a message store waits for the player. */
+    public static boolean isExpected(UUID uuid) {
+        return PENDING.containsKey(uuid);
+    }
+
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         RECENT_JOINS.remove(event.getEntity().getUUID());
         if (event.getEntity() instanceof ServerPlayer player && !player.isDeadOrDying()) {

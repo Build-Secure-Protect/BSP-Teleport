@@ -190,6 +190,43 @@ public class TeleportData extends SavedData {
         homes.remove(player);
     }
 
+    /** Drops everything this server keeps of one player (see {@link #forgetPlayer(UUID, long, boolean)}). */
+    public boolean forgetPlayer(UUID player) {
+        return forgetPlayer(player, Long.MAX_VALUE, false);
+    }
+
+    /**
+     * PR20: forgets one player here: their homes made before {@code cutoffMs} and access grants given before it, the
+     * logout spot, and unless they are {@code stillHere} (online, logged in since the reset: the new player) the tpa
+     * ignore and the remembered name. Warps, portals and token assignments are nobody's and stay. True when anything went.
+     */
+    public boolean forgetPlayer(UUID player, long cutoffMs, boolean stillHere) {
+        boolean any = false;
+        LinkedHashMap<String, Home> own = homes.get(player);
+        if (own != null) {
+            any = own.values().removeIf(h -> h.createdAt() < cutoffMs);
+            if (own.isEmpty()) {
+                homes.remove(player);
+            }
+        }
+        List<AccessGrant> grants = accessGrants.get(player);
+        if (grants != null) {
+            any |= grants.removeIf(g -> g.grantedMs() < cutoffMs);
+            if (grants.isEmpty()) {
+                accessGrants.remove(player);
+            }
+        }
+        any |= offline.remove(player) != null;
+        if (!stillHere) {
+            any |= ignoring.remove(player);
+            any |= names.remove(player) != null;
+        }
+        if (any) {
+            setDirty();
+        }
+        return any;
+    }
+
     /** Replaces every warp with what the shared store holds (network mode). */
     public void replaceWarps(Collection<Warp> loaded) {
         warps.clear();

@@ -100,6 +100,67 @@ public final class BspCore {
         BspTeams.teleportsHandledBy(BSPTeleport.MODID);
         // A-3: and on every online ally's row of its ALLIES page.
         BspTeams.allyTeleportsHandledBy(BSPTeleport.MODID);
+        // PR20: BSP-Core's player reset, by class name (this mod builds against a BSP-Core without it).
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStartingEvent e) -> listenForResets(RESET_EVENT));
+    }
+
+    // Player reset (BSP-Core's /bsp player reset, PR20)
+
+    /** BSP-Core's event for a player reset reaching this server; missing from BSP-Core jars before the reset. */
+    public static final String RESET_EVENT = "com.mrgregles.bsp_core.api.event.PlayerResetEvent$Forgotten";
+    /** The event classes listened for (each once per game, whatever the number of server starts). */
+    private static final java.util.Set<String> RESET_LISTENING = ConcurrentHashMap.newKeySet();
+
+    /** Whether BSP-Core's reset event is listened for. */
+    public static boolean resetListening() {
+        return resetListening(RESET_EVENT);
+    }
+
+    public static boolean resetListening(String className) {
+        return RESET_LISTENING.contains(className);
+    }
+
+    /**
+     * Listens for {@code className}, read through its {@code getServer}, {@code getPlayer}, {@code getName},
+     * {@code getResetMs} and {@code isOrigin} getters, and forgets the player each time it fires. Nothing happens, and
+     * false comes back, when the class or one of the getters is missing (an older BSP-Core). True once listening.
+     */
+    @SuppressWarnings("unchecked")
+    public static synchronized boolean listenForResets(String className) {
+        if (RESET_LISTENING.contains(className)) {
+            return true;
+        }
+        java.lang.reflect.Method server, player, name, resetMs, origin;
+        Class<? extends net.minecraftforge.eventbus.api.Event> type;
+        try {
+            Class<?> found = Class.forName(className, false, BspCore.class.getClassLoader());
+            if (!net.minecraftforge.eventbus.api.Event.class.isAssignableFrom(found)) {
+                return false;
+            }
+            type = (Class<? extends net.minecraftforge.eventbus.api.Event>) found;
+            server = found.getMethod("getServer");
+            player = found.getMethod("getPlayer");
+            name = found.getMethod("getName");
+            resetMs = found.getMethod("getResetMs");
+            origin = found.getMethod("isOrigin");
+        } catch (ClassNotFoundException | NoSuchMethodException | LinkageError e) {
+            if (RESET_EVENT.equals(className)) {
+                BSPTeleport.LOGGER.info("This BSP-Core has no player reset event: /bsp player reset will not reach BSP-Teleport");
+            }
+            return false;
+        }
+        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false,
+                (Class<net.minecraftforge.eventbus.api.Event>) type, e -> {
+            try {
+                com.mrgregles.bsp_teleport.teleport.PlayerResets.forget((net.minecraft.server.MinecraftServer) server.invoke(e), (UUID) player.invoke(e),
+                        (String) name.invoke(e), (Long) resetMs.invoke(e), (Boolean) origin.invoke(e));
+            } catch (ReflectiveOperationException | RuntimeException ex) {
+                BSPTeleport.LOGGER.error("Could not forget a reset player: {}", ex.toString());
+            }
+        });
+        RESET_LISTENING.add(className);
+        BSPTeleport.LOGGER.info("Listening for player resets ({})", className);
+        return true;
     }
 
     // Boards on the Score Screen (R8, D85)

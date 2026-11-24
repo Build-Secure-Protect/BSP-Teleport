@@ -177,6 +177,12 @@ public final class AllyTeleports {
         return null;
     }
 
+    /** PR20: drops the player's ally ask and ally move in its warm-up. */
+    public static void forget(UUID id) {
+        MOVING.remove(id);
+        ASKED.remove(id);
+    }
+
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         MOVING.remove(event.getEntity().getUUID());
         ASKED.remove(event.getEntity().getUUID());

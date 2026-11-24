@@ -263,6 +263,11 @@ public final class AccessChecks {
     /** B34: items owed to players who were gone when their move failed, given at their next login on this server. */
     private static final java.util.Map<UUID, List<ItemStack>> OWED = new java.util.HashMap<>();
 
+    /** PR20: items owed from a failed move are the old player's: dropped. */
+    public static void forgetOwed(UUID id) {
+        OWED.remove(id);
+    }
+
     public static void giveOwed(ServerPlayer player) {
         List<ItemStack> owed = OWED.remove(player.getUUID());
         if (owed != null) {

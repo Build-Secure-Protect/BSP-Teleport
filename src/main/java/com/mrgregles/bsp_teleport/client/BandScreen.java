@@ -4,6 +4,7 @@ import com.mrgregles.bsp_teleport.band.BandAction;
 import com.mrgregles.bsp_teleport.band.BandData;
 import com.mrgregles.bsp_teleport.data.TeleportData;
 import com.mrgregles.bsp_teleport.ClientConfig;
+import com.mrgregles.bsp_teleport.compat.ServerUtilities;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -63,6 +64,8 @@ public class BandScreen extends Screen {
     private Tab tab = Tab.HOMES;
     /** D167: the TEAM tab shows the alliance's other teams instead of the player's own. */
     private boolean allySide;
+    /** SU-TP2: this frame's answer from Server Utilities' Streamer Mode; never kept past the frame. */
+    private boolean hideCoords;
     private int scroll;
     /** How many rows of the open list fit, from the last frame ({@link #listRows}); the wheel stops at the last row. */
     private int fitRows = 1;
@@ -140,6 +143,9 @@ public class BandScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        // SU-TP2: asked on every draw, the player's own window included (it answers false there): Server Utilities draws
+        // this screen a second time for the stream, and the first question is how it learns we hide the numbers ourselves.
+        hideCoords = ServerUtilities.hidesNow(ServerUtilities.BAND_COORDINATES);
         renderBackground(g);
         g.pose().pushPose();
         g.pose().scale(scale, scale, 1f);
@@ -607,7 +613,7 @@ public class BandScreen extends Screen {
                 where += "  " + dimensionName(a.dimension());
             }
             if (!off && !a.coords().isEmpty()) {
-                where += "  " + a.coords();
+                where += "  " + (hideCoords ? Component.translatable("screen.bsp_teleport.coords_hidden").getString() : a.coords());
             }
             if (a.nearRaid()) {
                 where += "  " + Component.translatable("screen.bsp_teleport.band.steal_near", data.raidDistance()).getString();
@@ -955,7 +961,7 @@ public class BandScreen extends Screen {
     private String where(String server, String world, int x, int y, int z) {
         String w = world.startsWith("minecraft:") ? world.substring(10) : world;
         String s = server.equals(data.server()) ? "" : server + "  ";
-        return s + w + "  " + x + ", " + y + ", " + z;
+        return s + w + "  " + (hideCoords ? Component.translatable("screen.bsp_teleport.coords_hidden").getString() : x + ", " + y + ", " + z);
     }
 
     // Input

@@ -1,6 +1,7 @@
 package com.mrgregles.bsp_teleport.client;
 
 import com.mrgregles.bsp_teleport.ClientConfig;
+import com.mrgregles.bsp_teleport.compat.ServerUtilities;
 import com.mrgregles.bsp_teleport.portal.PortalChoice;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -33,6 +34,8 @@ public class PortalChooserScreen extends Screen {
     private int left, top, h;
     private float scale = 1f;
     private boolean answered;
+    /** SU-TP2: this frame's answer from Server Utilities' Streamer Mode; never kept past the frame. */
+    private boolean hideCoords;
 
     private PortalChooserScreen(PortalChoice choice) {
         super(Component.translatable("screen.bsp_teleport.portal.title"));
@@ -77,6 +80,9 @@ public class PortalChooserScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
+        // SU-TP2: asked on every draw, the player's own window included (it answers false there). Hidden, a position
+        // destination's "position x, y, z" reads "position • • •" in its label and detail line.
+        hideCoords = ServerUtilities.hidesNow(ServerUtilities.PORTAL_COORDINATES);
         renderBackground(g);
         g.pose().pushPose();
         g.pose().scale(scale, scale, 1f);
@@ -100,8 +106,8 @@ public class PortalChooserScreen extends Screen {
             int border = ok ? DIM : denied ? BAD : DIM;
             g.fill(left + 10, y, left + W - 10, y + 18, border);
             g.fill(left + 11, y + 1, left + W - 11, y + 17, SLOT);
-            small(g, clip(o.label().getString(), W - 80), left + 14, y + 3, ok ? TEXT : MUTED);
-            small(g, clip(o.detail().getString(), W - 80), left + 14, y + 10, ok ? MUTED : denied ? BAD : DIM);
+            small(g, clip(text(o.label()), W - 80), left + 14, y + 3, ok ? TEXT : MUTED);
+            small(g, clip(text(o.detail()), W - 80), left + 14, y + 10, ok ? MUTED : denied ? BAD : DIM);
             String key = Component.translatable(ok ? "screen.bsp_teleport.choose.go" : denied ? "screen.bsp_teleport.choose.no_access" : "screen.bsp_teleport.choose.down").getString();
             int colour = ok ? TQ : denied ? BAD : DIM;
             button(g, left + W - 14, y + 3, key, colour, ok ? TQ : MUTED, ok ? () -> answer(o.index()) : null);
@@ -111,14 +117,19 @@ public class PortalChooserScreen extends Screen {
         g.pose().popPose();
     }
 
+    /** An option's label or detail as drawn this frame: without its x, y, z while the stream picture hides them. */
+    private String text(Component c) {
+        return (hideCoords ? PortalChoice.hidePositions(c) : c).getString();
+    }
+
     /** The Back entry as a wide turquoise key (D126), greyed with the reason when it cannot be used. */
     private int drawBack(GuiGraphics g, PortalChoice.Option o, int y) {
         boolean ok = o.state() == PortalChoice.State.OK, denied = o.state() == PortalChoice.State.DENIED;
         int x1 = left + 10, x2 = left + W - 10;
         g.fill(x1, y, x2, y + 18, ok ? TQ : denied ? BAD : DIM);
         g.fill(x1 + 1, y + 1, x2 - 1, y + 17, SLOT);
-        String label = clip(o.label().getString().toUpperCase(), W - 30);
-        String detail = clip(o.detail().getString(), W - 30);
+        String label = clip(text(o.label()).toUpperCase(), W - 30);
+        String detail = clip(text(o.detail()), W - 30);
         int mid = (x1 + x2) / 2;
         small(g, label, mid - (int) (font.width(label) * 0.75f) / 2, y + 3, ok ? TQ : MUTED);
         small(g, detail, mid - (int) (font.width(detail) * 0.75f) / 2, y + 10, ok ? MUTED : denied ? BAD : DIM);
