@@ -137,7 +137,7 @@ public final class PlayerResets {
     }
 
     /** Moves in progress: none carries on into the new player, and nothing paid for them goes back. */
-    private static void forgetMoves(UUID id) {
+    static void forgetMoves(UUID id) {
         HeldMoves.forget(id);
         TeleportService.forgetDeparture(id);
         PortalWarmup.forget(id);

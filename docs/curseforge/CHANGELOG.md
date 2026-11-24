@@ -1,3 +1,11 @@
+# BSP-Teleport 3.9.3 - 2026-11-24
+
+Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer; the season reset needs BSP-Core 1.24.2 or newer, and only the servers need it. Works with 3.9.x clients (the network protocol is unchanged). Update every server to 3.9.3 before the first season reset: a server still on an older BSP-Teleport treats it as a full reset when it hears of it and deletes every home, the new season's too.
+
+## Added
+
+**BSP-Core's season reset reaches BSP-Teleport.** When an admin starts a new season with `/bsp season reset`, BSP-Teleport starts every player over on the whole network: every home, server and region access grant, `/back` spot, cooldown and logout spot goes, and so do open tpa requests and teleports in progress. Each player starts the new season at the network spawn when they log back in, or at their next login if they leave before the move. A player who arrives on a server by a teleport is left where they landed. Warps, portals, access token settings, names and the tpa ignore stay. A plain season end, or a full reset, works as before. With an older BSP-Core nothing changes.
+
 # BSP-Teleport 3.9.2
 
 Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer; the player reset needs BSP-Core 1.23.0 and only the servers. Hiding coordinates from a stream needs only the client, with BSP-Server Utilities 0.22.0 or newer. Works with 3.9.0 clients and servers (the network protocol is unchanged).

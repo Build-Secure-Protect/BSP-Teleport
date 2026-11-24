@@ -178,6 +178,19 @@ public class TeleportData extends SavedData {
         setDirty();
     }
 
+    /**
+     * SR15, a season reset: every player's homes, access grants and logout spot go. Names, the tpa ignore, warps,
+     * portals, token assignments and restricted servers stay. Returns how many homes, grants and logout spots went.
+     */
+    public int[] seasonReset() {
+        int[] n = {homes.values().stream().mapToInt(Map::size).sum(), accessGrants.values().stream().mapToInt(List::size).sum(), offline.size()};
+        homes.clear();
+        accessGrants.clear();
+        offline.clear();
+        setDirty();
+        return n;
+    }
+
     /** Replaces a player's homes with what the shared store holds (network mode). */
     public void replaceHomes(UUID player, List<Home> loaded) {
         LinkedHashMap<String, Home> map = new LinkedHashMap<>();

@@ -468,6 +468,19 @@ public final class Teleports {
         SKIP_NEXT.remove(id);
     }
 
+    /**
+     * SR15, a season reset: every player's warm-up, cooldown, /back spot and /tpnow leftovers on this server. A payment
+     * the bank is answering right now is left to finish, as for {@link #forget}.
+     */
+    public static void forgetAll() {
+        PENDING.clear();
+        COOLDOWN_UNTIL.clear();
+        BACK.clear();
+        REFUSED.clear();
+        RETRY.clear();
+        SKIP_NEXT.clear();
+    }
+
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         PENDING.remove(event.getEntity().getUUID());
         // T80: maps that only ever grew. Running cooldowns stay (without MySQL this map is the only copy); /back stays too.

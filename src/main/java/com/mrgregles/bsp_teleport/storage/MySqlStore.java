@@ -150,6 +150,9 @@ final class MySqlStore implements AutoCloseable {
             st.executeUpdate("CREATE TABLE IF NOT EXISTS " + t("access_servers") + " (server VARCHAR(64) NOT NULL PRIMARY KEY)");
             st.executeUpdate("CREATE TABLE IF NOT EXISTS " + t("spawns") + " (server VARCHAR(64) NOT NULL PRIMARY KEY, position VARCHAR(255) NOT NULL)");
             st.executeUpdate("CREATE TABLE IF NOT EXISTS " + t("pending") + " (uuid CHAR(36) NOT NULL PRIMARY KEY, destination VARCHAR(512) NOT NULL, created_ms BIGINT NOT NULL)");
+            // SR15: one row per season reset whose shared wipe is done, so it runs once whichever server gets there first.
+            st.executeUpdate("CREATE TABLE IF NOT EXISTS " + t("season_resets") + " (ended_season INT NOT NULL PRIMARY KEY, cutoff_ms BIGINT NOT NULL, "
+                    + "server VARCHAR(64) NOT NULL DEFAULT '', done_ms BIGINT NOT NULL)");
         }
     }
 
@@ -352,6 +355,69 @@ final class MySqlStore implements AutoCloseable {
                 c.setAutoCommit(auto);
             } catch (SQLException ignored) {
             }
+        }
+    }
+
+    /**
+     * SR15: the season reset's shared wipe, once per reset however many servers try. In one transaction: the marker row
+     * for {@code endedSeason} (none yet means nobody has wiped for this reset), then every home, access grant and waiting
+     * landing older than {@code cutoffMs} deleted (bounded, so a late or repeated run never deletes the new season's
+     * rows), and every user row's cooldown, /back spot and logout spot emptied. The name, last server and tpa ignore stay.
+     * Returns the rows changed (homes, grants, landings, users), or null when this reset was already wiped.
+     */
+    @Nullable
+    int[] seasonReset(int endedSeason, long cutoffMs, String server) throws SQLException {
+        Connection c = conn();
+        boolean auto = c.getAutoCommit();
+        c.setAutoCommit(false);
+        try {
+            try (PreparedStatement ps = c.prepareStatement("INSERT IGNORE INTO " + t("season_resets") + " (ended_season, cutoff_ms, server, done_ms) VALUES (?, ?, ?, ?)")) {
+                ps.setInt(1, endedSeason);
+                ps.setLong(2, cutoffMs);
+                ps.setString(3, server);
+                ps.setLong(4, System.currentTimeMillis());
+                if (ps.executeUpdate() == 0) {
+                    c.rollback();
+                    return null;
+                }
+            }
+            int[] n = new int[4];
+            String[] deletes = {"DELETE FROM " + t("homes") + " WHERE created_ms < ?",
+                    "DELETE FROM " + t("access_grants") + " WHERE granted_ms < ?",
+                    "DELETE FROM " + t("pending") + " WHERE created_ms < ?"};
+            for (int k = 0; k < deletes.length; k++) {
+                try (PreparedStatement ps = c.prepareStatement(deletes[k])) {
+                    ps.setLong(1, cutoffMs);
+                    n[k] = ps.executeUpdate();
+                }
+            }
+            try (Statement st = c.createStatement()) {
+                n[3] = st.executeUpdate("UPDATE " + t("users") + " SET cooldown_until = 0, back = NULL, offline = NULL "
+                        + "WHERE cooldown_until <> 0 OR back IS NOT NULL OR offline IS NOT NULL");
+            }
+            c.commit();
+            return n;
+        } catch (SQLException e) {
+            try {
+                c.rollback();
+            } catch (SQLException ignored) {
+                // the connection is gone; the server dropped the transaction with it
+            }
+            throw e;
+        } finally {
+            try {
+                c.setAutoCommit(auto);
+            } catch (SQLException ignored) {
+            }
+        }
+    }
+
+    /** SR15: empties the logout spot this server wrote at {@code writtenMs} or before, unless the row was written since (a later login or logout). */
+    void clearOffline(UUID uuid, long writtenMs) throws SQLException {
+        try (PreparedStatement ps = conn().prepareStatement("UPDATE " + t("users") + " SET offline = NULL WHERE uuid = ? AND updated_ms <= ?")) {
+            ps.setString(1, uuid.toString());
+            ps.setLong(2, writtenMs);
+            ps.executeUpdate();
         }
     }
 

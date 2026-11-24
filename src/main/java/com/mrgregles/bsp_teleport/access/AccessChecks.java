@@ -268,6 +268,11 @@ public final class AccessChecks {
         OWED.remove(id);
     }
 
+    /** SR15, a season reset: every item owed here is the old season's: dropped. */
+    public static void forgetAllOwed() {
+        OWED.clear();
+    }
+
     public static void giveOwed(ServerPlayer player) {
         List<ItemStack> owed = OWED.remove(player.getUUID());
         if (owed != null) {

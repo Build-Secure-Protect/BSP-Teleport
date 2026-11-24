@@ -381,6 +381,7 @@ public final class TeleportService implements BspTeleportApi {
         dismount(player);
         BspCore.beginTransfer(player);
         BspInventorySync.beginTransfer(player, server);
+        SeasonResets.leaving(player.getUUID()); // SR15: a placement for the new season is on its way
         if (ProxyMessenger.connect(player, server)) {
             PaidTrips.asked(player); // B34: from here, leaving this server is the move
         }

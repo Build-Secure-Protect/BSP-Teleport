@@ -68,6 +68,7 @@ public class BSPTeleport {
 
         MinecraftForge.EVENT_BUS.addListener(Scheduler::onServerTick);
         MinecraftForge.EVENT_BUS.addListener(PendingLandings::onPlayerLoggedIn);
+        MinecraftForge.EVENT_BUS.addListener(com.mrgregles.bsp_teleport.teleport.SeasonResets::onLoggedIn);
         MinecraftForge.EVENT_BUS.addListener(PendingLandings::onPlayerLoggedOut);
         MinecraftForge.EVENT_BUS.addListener(PendingLandings::onServerTick);
         MinecraftForge.EVENT_BUS.addListener(Teleports::onServerTick);

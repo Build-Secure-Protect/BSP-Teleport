@@ -512,6 +512,18 @@ public final class AccessService {
         }
     }
 
+    /**
+     * SR15, a season reset: every player's grants, rent warnings and refused trip on this server (the world save's copy
+     * goes with {@link TeleportData#seasonReset}). The counts are read again and every online player's HUD is sent.
+     */
+    public static void forgetAll(MinecraftServer server) {
+        GRANTS.clear();
+        WARNED.clear();
+        TRIPS.clear();
+        refreshCounts(server);
+        syncAll(server);
+    }
+
     // Arrivals and the lobby (D68, D69)
 
     public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {

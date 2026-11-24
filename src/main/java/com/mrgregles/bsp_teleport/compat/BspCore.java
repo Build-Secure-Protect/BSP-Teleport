@@ -45,8 +45,9 @@ import java.util.function.Supplier;
  *
  * <p>Besides the lookups, this is where BSP-Core's events are answered: a full season reset wipes homes (D13), a
  * successful steal starts the thief's no-teleport window (D18), a cross-server Recall is carried out (R3), and a
- * team teleport asked for on BSP-Core's Team screen is run (T-1, D91). Team lookups for the band's TEAM tab are here
- * too, with BSP-Core's server ids turned into proxy names.
+ * team teleport asked for on BSP-Core's Team screen is run (T-1, D91). A player reset (PR20) and a season reset (SR15)
+ * start players over. Team lookups for the band's TEAM tab are here too, with BSP-Core's server ids turned into proxy
+ * names.
  */
 public final class BspCore {
     /**
@@ -102,6 +103,8 @@ public final class BspCore {
         BspTeams.allyTeleportsHandledBy(BSPTeleport.MODID);
         // PR20: BSP-Core's player reset, by class name (this mod builds against a BSP-Core without it).
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStartingEvent e) -> listenForResets(RESET_EVENT));
+        // SR15: BSP-Core's season reset wipe at a player's login, by class name too.
+        MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.server.ServerStartingEvent e) -> listenForWipes(WIPED_EVENT));
     }
 
     // Player reset (BSP-Core's /bsp player reset, PR20)
@@ -160,6 +163,77 @@ public final class BspCore {
         });
         RESET_LISTENING.add(className);
         BSPTeleport.LOGGER.info("Listening for player resets ({})", className);
+        return true;
+    }
+
+    // Season reset (BSP-Core's /bsp season reset, SR15)
+
+    /**
+     * {@code getter}'s boolean answer on {@code event}, or false when it has no such public method or it fails (an older
+     * BSP-Core's event lacks {@code isSeasonReset} and {@code isOrigin}).
+     */
+    public static boolean flag(Object event, String getter) {
+        try {
+            return Boolean.TRUE.equals(event.getClass().getMethod(getter).invoke(event));
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return false;
+        }
+    }
+
+    /** {@code getter}'s long answer on {@code event}, or 0 when it has no such public method or it fails. */
+    public static long longValue(Object event, String getter) {
+        try {
+            return event.getClass().getMethod(getter).invoke(event) instanceof Long l ? l : 0L;
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            return 0L;
+        }
+    }
+
+    /** BSP-Core's event for a player wiped at login after a season reset; missing from BSP-Core jars before the season reset. */
+    public static final String WIPED_EVENT = "com.mrgregles.bsp_core.api.event.SeasonEvent$Wiped";
+
+    /** Whether BSP-Core's season reset wipe is listened for. */
+    public static boolean wipeListening() {
+        return resetListening(WIPED_EVENT);
+    }
+
+    /**
+     * Listens for {@code className}, read through its {@code getPlayer} getter, and places the player for the new season
+     * each time it fires, a player who never played ({@code isNewPlayer}, only marked by BSP-Core) too ({@link com.mrgregles.bsp_teleport.teleport.SeasonResets#onWiped}). Nothing happens, and false
+     * comes back, when the class or the getter is missing (an older BSP-Core). True once listening.
+     */
+    @SuppressWarnings("unchecked")
+    public static synchronized boolean listenForWipes(String className) {
+        if (RESET_LISTENING.contains(className)) {
+            return true;
+        }
+        java.lang.reflect.Method player;
+        Class<? extends net.minecraftforge.eventbus.api.Event> type;
+        try {
+            Class<?> found = Class.forName(className, false, BspCore.class.getClassLoader());
+            if (!net.minecraftforge.eventbus.api.Event.class.isAssignableFrom(found)) {
+                return false;
+            }
+            type = (Class<? extends net.minecraftforge.eventbus.api.Event>) found;
+            player = found.getMethod("getPlayer");
+        } catch (ClassNotFoundException | NoSuchMethodException | LinkageError e) {
+            if (WIPED_EVENT.equals(className)) {
+                BSPTeleport.LOGGER.info("This BSP-Core has no season reset: /bsp season reset will not reach BSP-Teleport");
+            }
+            return false;
+        }
+        MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false,
+                (Class<net.minecraftforge.eventbus.api.Event>) type, e -> {
+            try {
+                if (player.invoke(e) instanceof ServerPlayer p) {
+                    com.mrgregles.bsp_teleport.teleport.SeasonResets.onWiped(p, flag(e, "isNewPlayer"));
+                }
+            } catch (ReflectiveOperationException | RuntimeException ex) {
+                BSPTeleport.LOGGER.error("Could not place a player wiped by the season reset: {}", ex.toString());
+            }
+        });
+        RESET_LISTENING.add(className);
+        BSPTeleport.LOGGER.info("Listening for season reset wipes ({})", className);
         return true;
     }
 
@@ -524,7 +598,18 @@ public final class BspCore {
 
     // Seasons (D13)
 
-    private static void onSeasonEnded(SeasonEvent.Ended event) {
+    /**
+     * A season's end. A season reset ({@code isSeasonReset()}, SR15) starts every player over here
+     * ({@link com.mrgregles.bsp_teleport.teleport.SeasonResets#apply}); the shared rows change only on the server it was
+     * typed on ({@code isOrigin()}) at once, by the others as a fallback. These and {@code getResetMs()} are read by reflection: this mod builds against a BSP-Core without them, and an
+     * older BSP-Core's event answers false. Otherwise a full reset wipes every home (D13). Public for the GameTests.
+     */
+    public static void onSeasonEnded(SeasonEvent.Ended event) {
+        if (flag(event, "isSeasonReset")) {
+            com.mrgregles.bsp_teleport.teleport.SeasonResets.apply(event.getServer(), event.getEndedNumber(),
+                    flag(event, "isOrigin"), longValue(event, "getResetMs"));
+            return;
+        }
         if (!event.isFullReset()) {
             return;
         }

@@ -363,6 +363,13 @@ public final class TeleportRequests {
         return OPEN.keySet().removeIf(k -> k.equals(key)) | OPEN.values().removeIf(r -> r.fromName().equalsIgnoreCase(name));
     }
 
+    /** SR15, a season reset: every open request here goes. */
+    public static int forgetAll() {
+        int n = OPEN.size();
+        OPEN.clear();
+        return n;
+    }
+
     /** GameTests only: opens a /tpa from {@code fromName} to {@code targetName}, as one from another server would be. */
     public static void testOpen(String targetName, String fromName, Position at) {
         OPEN.put(targetName.toLowerCase(java.util.Locale.ROOT), new Request(fromName, "BSP-Elsewhere", at, false, System.currentTimeMillis() + 60_000L));

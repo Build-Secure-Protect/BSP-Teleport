@@ -370,6 +370,38 @@ public final class Storage {
         }, failed);
     }
 
+    /**
+     * SR15: the season reset's shared wipe ({@link MySqlStore#seasonReset}), bounded by {@code cutoffMs} and done once per
+     * reset network-wide. When this run did it, the other servers are told to drop their home copies and read the access
+     * counts again, and {@code done} runs here; when another server had already done it, nothing more happens; a failure
+     * runs {@code failed}. Both on the server thread; neither without the database. Writes queued after this one follow it.
+     */
+    public static void seasonReset(int endedSeason, long cutoffMs, Runnable done, Consumer<Exception> failed) {
+        String server = TeleportConfig.serverName();
+        boolean[] did = {false};
+        submit(s -> {
+            int[] n = s.seasonReset(endedSeason, cutoffMs, server);
+            if (n == null) {
+                BSPTeleport.LOGGER.info("Season reset (season {} ended): the database was already wiped for it", endedSeason);
+                return;
+            }
+            did[0] = true;
+            BSPTeleport.LOGGER.info("Season reset: {} home(s), {} access grant(s), {} waiting landing(s) deleted from the database; "
+                    + "{} player(s)' cooldown, /back and logout spot emptied", n[0], n[1], n[2], n[3]);
+        }, () -> {
+            if (did[0]) {
+                Messenger.homesWiped();
+                Messenger.accessChanged("");
+                done.run();
+            }
+        }, failed);
+    }
+
+    /** SR15: empties a logout spot this server wrote at {@code writtenMs} or before (see {@link MySqlStore#clearOffline}). */
+    public static void clearOffline(UUID uuid, long writtenMs) {
+        submit(s -> s.clearOffline(uuid, writtenMs));
+    }
+
     public static void wipeHomes() {
         submit(MySqlStore::deleteAllHomes);
     }

@@ -27,6 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class PendingLandings {
     private static final Map<UUID, Entry> PENDING = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> RECENT_JOINS = new ConcurrentHashMap<>();
+    /** SR15: when each player was last landed here from a landing (an arrival a season reset's placement must not undo). */
+    private static final Map<UUID, Long> LANDED = new ConcurrentHashMap<>();
 
     private record Entry(Destination destination, long expiresAt) {
     }
@@ -83,6 +85,7 @@ public final class PendingLandings {
         PENDING.remove(player.getUUID());
         Destination to = raidChecked(player, destination);
         if (TeleportService.moveHere(player, to)) {
+            LANDED.put(player.getUUID(), System.currentTimeMillis());
             Storage.deletePending(player.getUUID());
             BSPTeleport.LOGGER.info("Landed {} at {} {}, {}, {}", name, to.world(), (int) Math.floor(to.x()), (int) Math.floor(to.y()), (int) Math.floor(to.z()));
         }
@@ -92,6 +95,12 @@ public final class PendingLandings {
     public static boolean forThisServer(Destination destination, String here) {
         String server = destination.server();
         return server == null || server.isEmpty() || server.equalsIgnoreCase(here);
+    }
+
+    /** SR15, a season reset: every landing announced here through a message store goes (the shared rows are the origin's to delete). */
+    public static void forgetAll() {
+        PENDING.clear();
+        LANDED.clear();
     }
 
     /** PR20: drops a landing announced for the player through a message store (the shared table's row is the origin's to delete). */
@@ -106,7 +115,8 @@ public final class PendingLandings {
 
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         RECENT_JOINS.remove(event.getEntity().getUUID());
-        if (event.getEntity() instanceof ServerPlayer player && !player.isDeadOrDying()) {
+        // SR15: a player sent off by a season reset, or still to be placed for the new season, leaves no logout spot
+        if (event.getEntity() instanceof ServerPlayer player && !player.isDeadOrDying() && !SeasonResets.loggedOut(player.getUUID())) {
             com.mrgregles.bsp_teleport.data.Position where = com.mrgregles.bsp_teleport.data.Position.of(player);
             com.mrgregles.bsp_teleport.data.TeleportData.get(player.server).setOffline(player.getUUID(), where);
             Storage.offlineSet(player.getUUID(), where);
@@ -120,6 +130,7 @@ public final class PendingLandings {
         long now = System.currentTimeMillis();
         PENDING.entrySet().removeIf(e -> e.getValue().expiresAt() < now);
         RECENT_JOINS.entrySet().removeIf(e -> now - e.getValue() > 3_600_000L);
+        LANDED.entrySet().removeIf(e -> now - e.getValue() > 3_600_000L);
     }
 
     /**
@@ -172,6 +183,19 @@ public final class PendingLandings {
             BSPTeleport.LOGGER.info("Landing for {} had expired", player.getGameProfile().getName());
             return;
         }
-        TeleportService.moveHere(player, entry.destination());
+        if (TeleportService.moveHere(player, entry.destination())) {
+            LANDED.put(player.getUUID(), System.currentTimeMillis());
+        }
+    }
+
+    /** GameTests only: the player was just landed here from a landing. */
+    public static void testLanded(UUID uuid) {
+        LANDED.put(uuid, System.currentTimeMillis());
+    }
+
+    /** SR15: whether the player was landed here from a landing in the last {@code withinMs}. */
+    public static boolean landedWithin(UUID uuid, long withinMs) {
+        Long at = LANDED.get(uuid);
+        return at != null && System.currentTimeMillis() - at <= withinMs;
     }
 }
