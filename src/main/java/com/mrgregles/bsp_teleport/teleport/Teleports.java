@@ -344,6 +344,12 @@ public final class Teleports {
         if (TeleportConfig.getOr(TeleportConfig.BACK_RESTRICTED_WORLDS, java.util.List.of()).contains(here.world())) {
             return;
         }
+        // B51 (D226, D227): a spot inside a Region Guard mine is solid once the mine resets, so /back goes to the mine's
+        // back warp or reset spawn instead; for every move out and a death in the mine.
+        Position mine = com.mrgregles.bsp_teleport.compat.RegionGuard.mineBackSpot(player);
+        if (mine != null) {
+            here = mine;
+        }
         BACK.put(player.getUUID(), here);
         Storage.backSet(player.getUUID(), here);
     }

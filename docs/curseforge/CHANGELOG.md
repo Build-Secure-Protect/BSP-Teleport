@@ -1,3 +1,11 @@
+# BSP-Teleport (next version)
+
+Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer. Works with 3.9.x clients and servers (the network protocol is unchanged); only the servers need it. The fix below needs BSP-Region Guard 0.9.0 or newer; with an older Region Guard, or none, nothing changes.
+
+## Fixed
+
+**`/back` never leaves you inside a mine that has reset.** If you left a server from inside a Region Guard mine (a teleport out, the server shutting down and moving everyone, or dying there), `/back` took you to where you stood, and once the mine had refilled you were stuck inside solid blocks. Now `/back` takes you to the mine's back warp, which admins set with `/rg mine backwarp`, or to the mine's reset spawn when it has none. `/back` is still free.
+
 # BSP-Teleport 3.9.3 - 2026-11-24
 
 Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer; the season reset needs BSP-Core 1.24.2 or newer, and only the servers need it. Works with 3.9.x clients (the network protocol is unchanged). Update every server to 3.9.3 before the first season reset: a server still on an older BSP-Teleport treats it as a full reset when it hears of it and deletes every home, the new season's too.

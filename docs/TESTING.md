@@ -631,3 +631,18 @@ Client only, with BSP-Server Utilities 0.22.0 or newer on the client and OBS cap
 5. Set "Portal screen: position" to HIDDEN and open a portal's screen. In the stream the footer reads "server  world  • • •". On DESTINATION, pick PORTAL and click a portal: its detail line ends in `• • •`. A POSITION destination without a label reads "Position • • •"; click it to rename and the grey hint in the box reads the same. A label you typed shows as typed. Your own window shows all the numbers.
 6. Still with "Portal screen: position" HIDDEN, give a portal two destinations, one a POSITION without a label and one a warp, and step into it. In the stream the chooser's position row reads "position • • •" and "position • • • on <server>" under it; the warp row is unchanged. Give the position destination a label: the label shows, and the line under it still reads "position • • • on <server>". Your own window shows the numbers.
 7. Set both items to SHOWN: the stream shows the numbers again. Streamer Mode off: no change anywhere.
+
+## /back out of a mine (B51, Region Guard 0.9.0's TR7), 2026-11-26
+
+Servers only, with BSP-Region Guard 0.9.0 on every server. The GameTests cover the choice of spot with a stand-in for Region Guard (`MineBackGameTests`); the calls into Region Guard itself are this check.
+
+1. Make a mine on BSP-Spawn with a fill table and a short reset interval. Make a warp `mine_entrance` beside it, and `/rg mine backwarp <mine> mine_entrance`. `/rg mine info` shows it.
+2. Stand inside the mine (in a dug-out hole), then `/home` to a home on another server. Wait for the mine to reset, then `/back`: you land at `mine_entrance`, not in the mine.
+3. Do the same with `/rg mine backwarp <mine> none`: `/back` lands at the mine's reset spawn (its set spawn, else on top of the mine's middle).
+4. Set the back warp to a name that isn't a warp (Region Guard warns): `/back` lands at the reset spawn.
+5. Give `mine_entrance` a price and make it restricted: `/back` still goes there, free, for a player without its permission.
+6. Stand inside the mine and have the server stop with a SHUTDOWN trigger that moves everyone to the holding server. Once it is back up and the mine has reset, `/back` lands at `mine_entrance`.
+7. Die inside the mine: `/back` lands at `mine_entrance`.
+8. Stand on the mine's wall (its shell) or on top of the mine, outside the box, then teleport away: `/back` returns you to that exact spot.
+9. Region Guard's side: log out inside the mine, wait for a reset and log back in: about 2 s later you are moved to the mine's spawn with "<mine> reset while you were away."
+10. With an older Region Guard (0.8.0 or before) on a server: `/back` behaves as before, and the log says once "Region Guard has no mines api (older than 0.9.0)".

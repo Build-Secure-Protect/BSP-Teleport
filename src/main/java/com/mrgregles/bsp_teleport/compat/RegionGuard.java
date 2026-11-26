@@ -58,6 +58,93 @@ public final class RegionGuard {
     public static final int TRIGGER_PROTECT_SECONDS = 3;
 
     /**
+     * B51: what Region Guard says about the mine holding a player.
+     *
+     * @param backWarp the mine's back warp as the admin typed it, or empty
+     * @param spawn    where the mine's reset sends players, as a place on this server, or null
+     */
+    public record MineHold(String mineId, String backWarp, @Nullable com.mrgregles.bsp_teleport.data.Position spawn) {
+    }
+
+    /** GameTests only: stands in for Region Guard, which is compileOnly here and absent from the test server. */
+    @Nullable
+    private static java.util.function.Function<ServerPlayer, MineHold> testMines;
+
+    public static void mineLookupForTest(@Nullable java.util.function.Function<ServerPlayer, MineHold> lookup) {
+        testMines = lookup;
+    }
+
+    /**
+     * B51 (D226 to D229, D233): the /back spot for a player whose body is in a Region Guard mine, which may have
+     * refilled by the time they come back: the mine's back warp (matched ignoring capitals), else, with none set or one
+     * that no longer exists, the mine's reset spawn. Null when the player is in no mine, or Region Guard is absent or
+     * older than 0.9.0 (API 11): the caller keeps the spot where they stand.
+     */
+    @Nullable
+    public static com.mrgregles.bsp_teleport.data.Position mineBackSpot(ServerPlayer player) {
+        MineHold hold = testMines != null ? testMines.apply(player) : PRESENT ? mineHold(player) : null;
+        return hold == null ? null : backSpot(hold, name -> com.mrgregles.bsp_teleport.data.TeleportData.get(player.server).warp(name));
+    }
+
+    /** Set once Region Guard turns out older than API 11 (or its mines class cannot load), so later moves do not ask again. */
+    private static boolean noMines;
+
+    /**
+     * B51 audit: the mine calls live in their own class ({@link MineImpl}), not in {@link Impl}, so a Region Guard
+     * without {@code MineSpot} can never stop the flags and triggers in {@code Impl} from loading; a failure to load
+     * {@code MineImpl} itself is caught here.
+     */
+    @Nullable
+    private static MineHold mineHold(ServerPlayer player) {
+        if (noMines) {
+            return null;
+        }
+        try {
+            return MineImpl.mineHold(player);
+        } catch (LinkageError e) {
+            // Region Guard before 0.9.0 (API 11): no mines api; /back keeps the spot where the player stood (D233).
+            noMines = true;
+            BSPTeleport.LOGGER.info("Region Guard has no mines api (older than 0.9.0): /back spots in mines are not moved");
+            return null;
+        }
+    }
+
+    /** Region Guard 0.9.0's mines api (TR7); loaded only when a /back spot is recorded with Region Guard present. */
+    private static final class MineImpl {
+        @Nullable
+        static MineHold mineHold(ServerPlayer player) {
+            try {
+                com.mrgregles.bsp_region_guard.api.MineService mines = com.mrgregles.bsp_region_guard.api.RegionGuardApi.get().mines();
+                java.util.Optional<String> id = mines.mineHolding(player);
+                if (id.isEmpty()) {
+                    return null;
+                }
+                ServerLevel level = player.serverLevel();
+                com.mrgregles.bsp_teleport.data.Position spawn = mines.spawn(level, id.get())
+                        .map(s -> new com.mrgregles.bsp_teleport.data.Position(TeleportConfig.serverName(), s.dimension(), s.x(), s.y(), s.z(), s.yaw(), s.pitch()))
+                        .orElse(null);
+                return new MineHold(id.get(), mines.backWarp(level, id.get()), spawn);
+            } catch (RuntimeException e) {
+                BSPTeleport.LOGGER.warn("Region Guard mine check failed, keeping the /back spot: {}", e.toString());
+                return null;
+            }
+        }
+    }
+
+    /** The choice itself: the warp's position when it exists, else the mine's spawn (null only when Region Guard gave none). */
+    @Nullable
+    public static com.mrgregles.bsp_teleport.data.Position backSpot(MineHold hold,
+                                                                  java.util.function.Function<String, com.mrgregles.bsp_teleport.data.Warp> warps) {
+        if (!hold.backWarp().isEmpty()) {
+            com.mrgregles.bsp_teleport.data.Warp warp = warps.apply(hold.backWarp());
+            if (warp != null) {
+                return warp.position();
+            }
+        }
+        return hold.spawn();
+    }
+
+    /**
      * A Region Guard trigger moving a player to another server ({@code cause} ENTER, EXIT, TIMER, EDGE or SHUTDOWN).
      * D186: access is checked first, so a player without it stays here and gets the pop-up; USE NOW carries on with this
      * same move (D187). T90 (D210, D211): then, except for SHUTDOWN, {@code TeleportStartEvent} with kind REGION and the
