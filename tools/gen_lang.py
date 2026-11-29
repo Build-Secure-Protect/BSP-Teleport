@@ -184,6 +184,10 @@ MESSAGES = {
     "portal.unknown": "No portal called %s.",
     "portal.not_loaded": "%s is on this server but its chunk could not be reached.",
     "portal.no_network": "%s is on another server and Redis is off.",
+    # T94 (D238): every portal on this server held shut
+    "portal.all_held": "Every portal on %s is now held shut (%s in all). Run /bsptp portal all open to lift the hold.",
+    "portal.still_held": "Every portal on %s is still held shut; it opens when /bsptp portal all open lifts the hold.",
+    "portal.all_released": "The hold is lifted: the portals on %s (%s in all) go back to their own settings.",
     # Multi-destination portals (T69, D94 to D107)
     "portal.random_here": "random here",
     "portal.random_on": "random on %s",
@@ -567,6 +571,7 @@ OTHER = {
     "screen.bsp_teleport.admin.setting.rtpMaxY": "Random: highest Y",
     "screen.bsp_teleport.admin.setting.backRestrictedWorlds": "/back never returns to (worlds, comma-separated)",
     "screen.bsp_teleport.admin.setting.sounds": "Sounds",
+    "screen.bsp_teleport.admin.setting.portalKeepLoaded": "Keep portal chunks loaded",
     "screen.bsp_teleport.admin.reload": "Reload file",
     "screen.bsp_teleport.admin.saved": "Saved to the config file.",
     "screen.bsp_teleport.band.go": "Go",

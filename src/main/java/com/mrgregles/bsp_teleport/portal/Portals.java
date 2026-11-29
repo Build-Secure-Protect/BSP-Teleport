@@ -86,9 +86,10 @@ public final class Portals {
     public static void register(PortalCoreBlockEntity core) {
         ServerLevel level = (ServerLevel) core.getLevel();
         CORES.computeIfAbsent(level.dimension(), k -> new HashMap<>()).put(core.getBlockPos().immutable(), core);
-        // The chunk may still be loading: scan next tick.
+        // The chunk may still be loading: scan next tick. B52: its ticket is added then too, not inside the chunk's load.
         Scheduler.later(1, () -> {
             if (!core.isRemoved() && core.getLevel() != null) {
+                PortalChunks.coreLoaded(core);
                 rescan(core);
             }
         });
@@ -135,9 +136,11 @@ public final class Portals {
                 }
                 level.getChunk(pos);
             }
-            if (!(level.getBlockEntity(pos) instanceof PortalCoreBlockEntity)) {
+            if (!(level.getBlockEntity(pos) instanceof PortalCoreBlockEntity core)) {
                 forgetRow(server, r, "no Portal Core at " + r.world() + " " + r.x() + ", " + r.y() + ", " + r.z());
                 removed = true;
+            } else {
+                PortalChunks.coreLoaded(core); // B52: kept loaded from the start of the run, before its chunk can unload
             }
         }
         for (PortalCoreBlockEntity core : allCores()) {
@@ -154,6 +157,10 @@ public final class Portals {
     /** Deletes one row from everywhere this server keeps rows (D146, D147); the core, if any, is not touched. */
     public static void forgetRow(MinecraftServer server, PortalRow row, String reason) {
         ROWS.remove(row.id());
+        ServerLevel rowLevel = row.server().equalsIgnoreCase(TeleportConfig.serverName()) ? TeleportService.levelOf(server, row.world()) : null;
+        if (rowLevel != null) {
+            PortalChunks.release(rowLevel, new BlockPos(row.x(), row.y(), row.z()));
+        }
         TeleportData.get(server).deletePortal(row.id());
         if (Storage.enabled()) {
             Storage.portalDeleted(row.id());
@@ -176,6 +183,7 @@ public final class Portals {
         }
         forget(core);
         MOTION.remove(core);
+        PortalChunks.release(level, core.getBlockPos());
         String id = core.rowId();
         ROWS.remove(id);
         TeleportData.get(level.getServer()).deletePortal(id);
@@ -188,6 +196,15 @@ public final class Portals {
     public static Collection<PortalCoreBlockEntity> cores(ServerLevel level) {
         Map<BlockPos, PortalCoreBlockEntity> map = CORES.get(level.dimension());
         return map == null ? List.of() : new ArrayList<>(map.values());
+    }
+
+    /** B52: whether this row's core is in memory on this server now. */
+    static boolean isLoaded(String rowId) {
+        return coreById(rowId) != null;
+    }
+
+    static List<PortalCoreBlockEntity> loadedCores() {
+        return allCores();
     }
 
     private static List<PortalCoreBlockEntity> allCores() {
@@ -1165,6 +1182,12 @@ public final class Portals {
         if (!warmed) {
             com.mrgregles.bsp_teleport.teleport.HeldMoves.newMove(player); // D216
         }
+        if (core.heldShut()) {
+            // T94 audit: a warm-up or chooser started before "/bsptp portal all close" ends here, before anything is paid.
+            tell(player, "portal.closed_now", core.name());
+            hold(player, core, 3);
+            return;
+        }
         if (!com.mrgregles.bsp_teleport.access.AccessService.mayEnter(player, destination.server())) {
             com.mrgregles.bsp_teleport.access.AccessService.deny(player, com.mrgregles.bsp_teleport.access.AccessGrant.Kind.SERVER, destination.server());
             hold(player, core, 3);
@@ -1240,6 +1263,13 @@ public final class Portals {
 
     /** The move through a portal once everything is paid; what was paid goes back when the move does not happen (B34). */
     private static void send(PortalCoreBlockEntity core, ServerPlayer player, Destination destination, com.mrgregles.bsp_teleport.access.AccessChecks.Paid paid) {
+        if (core.heldShut()) {
+            // T94 audit: held while the bank answered; the payment goes back.
+            tell(player, "portal.closed_now", core.name());
+            com.mrgregles.bsp_teleport.access.AccessChecks.refund(player.server, paid, player);
+            hold(player, core, 3);
+            return;
+        }
         hold(player, core, core.cooldownSeconds());
         if (!core.arrivalLine().isEmpty() && destination.message().isEmpty()) {
             destination = new Destination(destination.server(), destination.world(), destination.x(), destination.y(), destination.z(), destination.yaw(), destination.pitch(), core.arrivalLine(), destination.protect());
@@ -1287,10 +1317,12 @@ public final class Portals {
         }
         PortalChooser.tick(event.getServer());
         PortalWarmup.tick(event.getServer());
+        PortalChunks.tick(event.getServer());
         if (event.getServer().getTickCount() % WATCH_TICKS != 0) {
             return;
         }
         destinationsChanged();
+        PortalChunks.watch(event.getServer());
         ARRIVED.entrySet().removeIf(e -> {
             ServerPlayer p = event.getServer().getPlayerList().getPlayer(e.getKey());
             return p == null || e.getValue().distSqr(p.blockPosition()) > 4;
@@ -1371,6 +1403,55 @@ public final class Portals {
         return any;
     }
 
+    /**
+     * B52, re-check mode: loads an unloaded core of this server for a moment, re-checks it and writes its row. Nobody is
+     * near (the chunk was not loaded), so its doors go straight to where they are heading instead of moving step by step.
+     * A core already in memory is left to the 5 s watch.
+     */
+    static void recheck(MinecraftServer server, PortalRow row) {
+        if (isLoaded(row.id())) {
+            return;
+        }
+        PortalCoreBlockEntity core = localCore(server, row);
+        if (core == null || core.isRemoved()) {
+            return;
+        }
+        rescan(core);
+        settleDoors(core);
+    }
+
+    private static void settleDoors(PortalCoreBlockEntity core) {
+        if (core.doorProgress() != core.doorTarget()) {
+            core.stepDoors(core.doorTarget());
+        }
+        applyCells(core);
+        MOTION.remove(core);
+        publish(core);
+    }
+
+    // T94: every portal on this server held shut (D238)
+
+    public static boolean heldShut(MinecraftServer server) {
+        return TeleportData.get(server).portalsHeld();
+    }
+
+    /**
+     * {@code /bsptp portal all close} (true) or {@code all open} (false). Loaded cores move their doors now; the rest are
+     * loaded one per tick and set straight to their new state. Returns how many of this server's portals it reaches.
+     */
+    public static int holdAll(MinecraftServer server, boolean held) {
+        TeleportData.get(server).setPortalsHeld(held);
+        int n = 0;
+        for (PortalCoreBlockEntity core : allCores()) {
+            doorsChanged(core);
+            publish(core);
+            n++;
+        }
+        n += PortalChunks.queueUnloaded(server);
+        BSPTeleport.LOGGER.info("Every portal on this server {} ({} portals)", held ? "held shut" : "released from the hold", n);
+        return n;
+    }
+
     /** Applies open, close, lock or unlock to a core on this server; false when it is not here. */
     public static boolean applyCommand(MinecraftServer server, String rowId, String command) {
         PortalRow row = rowById(rowId);
@@ -1411,6 +1492,7 @@ public final class Portals {
 
     public static void onServerStopping(ServerStoppingEvent event) {
         ownRowsChecked = false;
+        PortalChunks.clear();
         CORES.clear();
         MOTION.clear();
         ROWS.clear();

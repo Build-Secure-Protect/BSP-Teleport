@@ -19,9 +19,12 @@ import com.mrgregles.bsp_teleport.portal.Portals;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import com.mrgregles.bsp_teleport.util.ServerText;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.Arrays;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
@@ -36,7 +39,7 @@ public final class PortalCommands {
     private static final SuggestionProvider<CommandSourceStack> SERVERS = (ctx, builder) ->
             SharedSuggestionProvider.suggest(Stream.concat(Stream.of(TeleportConfig.serverName()), PlayerDirectory.servers().stream()).distinct(), builder);
     private static final SuggestionProvider<CommandSourceStack> PORTAL_NAMES = (ctx, builder) ->
-            SharedSuggestionProvider.suggest(Portals.rows().stream().map(r -> r.name().contains(" ") ? "\"" + r.name() + "\"" : r.name()).distinct(), builder);
+            SharedSuggestionProvider.suggest(Portals.rows().stream().map(r -> PortalActions.typedName(r.name())).distinct(), builder);
     private static final SuggestionProvider<CommandSourceStack> COLOURS = (ctx, builder) ->
             SharedSuggestionProvider.suggest(Arrays.stream(PortalColour.values()).map(PortalColour::getSerializedName), builder);
 
@@ -51,16 +54,40 @@ public final class PortalCommands {
         boolean run(ServerPlayer player, PortalRow row) throws CommandSyntaxException;
     }
 
-    /** {@code /bsptp portal <name> ...}: the named portal anywhere on the network, this server's first. */
+    /** T94 (D237): a row command any source may run, the console included; {@code out} gets the reply. */
+    private interface SourceRowAction {
+        boolean run(CommandSourceStack src, Consumer<Component> out, PortalRow row);
+    }
+
+    /** {@code /bsptp portal <name> ...} for a player: the named portal anywhere on the network, this server's first. */
     private static int withRow(CommandContext<CommandSourceStack> ctx, RowAction action) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
+        return withRow(ctx, (src, out, row) -> {
+            try {
+                return action.run(player, row);
+            } catch (CommandSyntaxException e) {
+                out.accept(Component.literal(e.getMessage()));
+                return false;
+            }
+        });
+    }
+
+    /** The same for any command source. */
+    private static int withRow(CommandContext<CommandSourceStack> ctx, SourceRowAction action) {
+        CommandSourceStack src = ctx.getSource();
+        Consumer<Component> out = reply(src);
         String name = StringArgumentType.getString(ctx, "portal");
         PortalRow row = Portals.rowByName(name);
         if (row == null) {
-            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.bsp_teleport.portal.unknown", name), false);
+            out.accept(ServerText.msg("portal.unknown", name));
             return 0;
         }
-        return action.run(player, row) ? 1 : 0;
+        return action.run(src, out, row) ? 1 : 0;
+    }
+
+    private static Consumer<Component> reply(CommandSourceStack src) {
+        // T94 audit: straight to the player or the console; sendSuccess would hide it from players when sendCommandFeedback is off.
+        return src::sendSystemMessage;
     }
 
     private static int withCore(CommandContext<CommandSourceStack> ctx, CoreAction action) throws CommandSyntaxException {
@@ -85,9 +112,13 @@ public final class PortalCommands {
                     return true;
                 })))
                 .then(Commands.literal("list").executes(ctx -> {
-                    PortalActions.listPortals(ctx.getSource().getPlayerOrException());
+                    PortalActions.listPortals(reply(ctx.getSource()));
                     return 1;
                 }))
+                // T94 (D237, D238): every portal on this server, from the console too.
+                .then(Commands.literal("all")
+                        .then(Commands.literal("close").executes(ctx -> PortalActions.holdAll(ctx.getSource().getServer(), reply(ctx.getSource()), true) ? 1 : 0))
+                        .then(Commands.literal("open").executes(ctx -> PortalActions.holdAll(ctx.getSource().getServer(), reply(ctx.getSource()), false) ? 1 : 0)))
                 .then(Commands.literal("dest")
                         .then(Commands.literal("warp").then(Commands.argument("name", StringArgumentType.word()).suggests(WARPS)
                                 .executes(ctx -> withCore(ctx, (p, core, c) -> PortalActions.setWarp(p, core, StringArgumentType.getString(c, "name"))))))
@@ -149,16 +180,16 @@ public final class PortalCommands {
                         .then(Commands.literal("blocks").executes(ctx -> withCore(ctx, (p, core, c) -> PortalActions.setDoorStyle(p, core, PortalCoreBlockEntity.DoorStyle.BLOCKS))))
                         .then(Commands.literal("rendered").executes(ctx -> withCore(ctx, (p, core, c) -> PortalActions.setDoorStyle(p, core, PortalCoreBlockEntity.DoorStyle.RENDERED)))))
                 .then(Commands.argument("portal", StringArgumentType.string()).suggests(PORTAL_NAMES)
-                        .then(Commands.literal("open").executes(ctx -> withRow(ctx, (p, row) -> PortalActions.command(p, row, "open"))))
-                        .then(Commands.literal("close").executes(ctx -> withRow(ctx, (p, row) -> PortalActions.command(p, row, "close"))))
-                        .then(Commands.literal("lock").executes(ctx -> withRow(ctx, (p, row) -> PortalActions.command(p, row, "lock"))))
-                        .then(Commands.literal("unlock").executes(ctx -> withRow(ctx, (p, row) -> PortalActions.command(p, row, "unlock"))))
+                        .then(Commands.literal("open").executes(ctx -> withRow(ctx, (SourceRowAction) (src, out, row) -> PortalActions.command(src.getServer(), out, row, "open"))))
+                        .then(Commands.literal("close").executes(ctx -> withRow(ctx, (SourceRowAction) (src, out, row) -> PortalActions.command(src.getServer(), out, row, "close"))))
+                        .then(Commands.literal("lock").executes(ctx -> withRow(ctx, (SourceRowAction) (src, out, row) -> PortalActions.command(src.getServer(), out, row, "lock"))))
+                        .then(Commands.literal("unlock").executes(ctx -> withRow(ctx, (SourceRowAction) (src, out, row) -> PortalActions.command(src.getServer(), out, row, "unlock"))))
                         .then(Commands.literal("tp").executes(ctx -> withRow(ctx, PortalActions::goTo)))
                         .then(Commands.literal("forget").executes(ctx -> withRow(ctx, PortalActions::forget)))
-                        .then(Commands.literal("info").executes(ctx -> withRow(ctx, (p, row) -> {
-                            p.displayClientMessage(net.minecraft.network.chat.Component.literal(row.name() + " [" + row.server() + " " + row.world() + " " + row.x() + "," + row.y() + "," + row.z() + "] "
+                        .then(Commands.literal("info").executes(ctx -> withRow(ctx, (SourceRowAction) (src, out, row) -> {
+                            out.accept(Component.literal(row.name() + " [" + row.server() + " " + row.world() + " " + row.x() + "," + row.y() + "," + row.z() + "] "
                                     + row.destination().describe() + (row.arriveOnly() ? " (arrive only)" : "") + ", " + row.status().toLowerCase(java.util.Locale.ROOT)
-                                    + (row.doors().isEmpty() ? "" : ", doors " + row.doors())), false);
+                                    + (row.doors().isEmpty() ? "" : ", doors " + row.doors())));
                             return true;
                         }))))
                 .then(Commands.literal("arrivalline").executes(ctx -> withCore(ctx, (p, core, c) -> PortalActions.setArrivalLine(p, core, "")))

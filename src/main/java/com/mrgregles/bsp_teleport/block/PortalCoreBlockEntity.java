@@ -616,12 +616,17 @@ public class PortalCoreBlockEntity extends BlockEntity {
         return status.frameOk() && !destinations.isEmpty();
     }
 
-    /** Whether the doors should be open: not locked, the mode says open, and the destination is not away while "close when down" is on (D57). */
+    /** Whether the doors should be open: not locked, not held shut (T94), the mode says open, and the destination is not away while "close when down" is on (D57). */
     public boolean wantsOpen() {
-        if (locked || !modeOpen()) {
+        if (locked || heldShut() || !modeOpen()) {
             return false;
         }
         return status == PortalStatus.READY || !closeWhenDown;
+    }
+
+    /** T94 (D238): every portal on this server is held shut by {@code /bsptp portal all close}, whatever its own mode. */
+    public boolean heldShut() {
+        return level instanceof ServerLevel sl && Portals.heldShut(sl.getServer());
     }
 
     /** Where the doors should be heading: 0 (open) or fully closed. */
@@ -702,7 +707,8 @@ public class PortalCoreBlockEntity extends BlockEntity {
             case REAL_CLOCK -> "real clock " + hours.describe() + " (" + zone().getId() + ")";
             case GAME_CLOCK -> "game clock " + gameOpenAt + " to " + gameCloseAt;
         };
-        return doors + ", mode " + m + ", doors " + doorStyle.name().toLowerCase(java.util.Locale.ROOT) + (closeWhenDown ? ", close when down" : "");
+        return doors + ", mode " + m + ", doors " + doorStyle.name().toLowerCase(java.util.Locale.ROOT) + (closeWhenDown ? ", close when down" : "")
+                + (heldShut() ? ", held shut (/bsptp portal all close)" : "");
     }
 
     public static String hhmm(int minute) {

@@ -43,6 +43,7 @@ public final class TeleportConfig {
 
     public static final ForgeConfigSpec.IntValue PORTAL_MAX_SIZE, PORTAL_MAX_OPENING, PORTAL_MAX_DESTINATIONS;
     public static final ForgeConfigSpec.ConfigValue<String> PORTAL_TIME_ZONE;
+    public static final ForgeConfigSpec.BooleanValue PORTAL_KEEP_LOADED;
 
     public static final ForgeConfigSpec.BooleanValue ACCESS_ENABLED, ACCESS_REFUSE_AT_LOGIN;
     public static final ForgeConfigSpec.ConfigValue<String> ACCESS_LOBBY;
@@ -169,6 +170,8 @@ public final class TeleportConfig {
         PORTAL_MAX_OPENING = b.comment("Most cells a portal's opening may have.").defineInRange("maxOpening", 300, 1, 4096);
         PORTAL_MAX_DESTINATIONS = b.comment("Most destinations one portal may list (D94); more than one asks the player which.").defineInRange("maxDestinations", 8, 1, 32);
         PORTAL_TIME_ZONE = b.comment("Time zone for portals on a real-time clock, for example Europe/London. Empty means this machine's zone.").define("timeZone", "");
+        PORTAL_KEEP_LOADED = b.comment("B52 (D234): keep each portal's chunk loaded (not ticking), so the admin list and other servers always see its true state.",
+                "Off: chunks load as normal, and this server loads an unloaded portal's chunk for a moment to re-check it when another server comes up or goes down, and every 5 minutes.").define("keepLoaded", true);
         b.pop();
 
         b.push("access");

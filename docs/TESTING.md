@@ -646,3 +646,20 @@ Servers only, with BSP-Region Guard 0.9.0 on every server. The GameTests cover t
 8. Stand on the mine's wall (its shell) or on top of the mine, outside the box, then teleport away: `/back` returns you to that exact spot.
 9. Region Guard's side: log out inside the mine, wait for a reset and log back in: about 2 s later you are moved to the mine's spawn with "<mine> reset while you were away."
 10. With an older Region Guard (0.8.0 or before) on a server: `/back` behaves as before, and the log says once "Region Guard has no mines api (older than 0.9.0)".
+
+## Portals true on the admin list (B52) and every portal held shut (T94), 3.9.4, 2026-11-29
+
+Servers only. The GameTests (`PortalHoldGameTests`) cover the chunk ticket, the re-check of an unloaded portal, the hold, and the commands from the console. A real restart, two servers and the panel are this check.
+
+1. On BSP-Spawn, build a portal whose destination is a warp or portal on BSP-Stormfall. Walk at least 20 chunks away (or log out), then restart BSP-Spawn while Stormfall is up.
+2. From another server, open the band's admin PORTALS list. The Spawn portal shows "ready, open" within about 10 s of Spawn starting, not "down, closed". Before this fix it stayed "down, closed" until someone went near it.
+3. Stop Stormfall. Within about 2 minutes the Spawn portal shows "down" (and "closed" with "close when down" on). Start Stormfall again: it goes back to "ready, open" without anyone going there.
+4. About 5 s after Spawn starts, its log says "Portal chunks: keepLoaded on; N portal chunks kept loaded", with N the number of portals on Spawn.
+5. On the panel's SETTINGS tab, turn "Keep portal chunks loaded" off. Within 5 s the log says "keepLoaded off; N portal chunks load as normal again". Repeat steps 1 to 3: the list still shows the right state, though it can take up to 5 minutes for a clock portal's doors.
+6. Turn the setting back on: "keepLoaded on; N portal chunks kept loaded".
+7. Break a portal's core, then restart: the count in step 4 is one lower. Only each portal's own chunk is kept loaded, and nothing in it ticks: a furnace beside a portal nobody is near does not smelt.
+8. From the server console: `bsptp portal list` lists every portal with its server and state, and names with spaces in quotes. `bsptp portal "<name>" close` and `open` work, also for a portal on another server.
+9. From the console: `bsptp portal all close`. Every portal on this server closes, whatever its mode (manual, redstone, clock), and the console says "Every portal on <server> is now held shut". Walking into one does nothing. Portals on other servers are untouched.
+10. Restart the server: its portals are still held shut. `bsptp portal all open`: each goes back to its own setting. A portal closed by hand stays closed, and a clock portal follows its hours.
+11. While held, `/bsptp portal <name> open` says the portal is still held shut until `all open`.
+12. A Pterodactyl schedule that sends `bsptp portal all close` before a restart and `bsptp portal all open` after it works the same way.

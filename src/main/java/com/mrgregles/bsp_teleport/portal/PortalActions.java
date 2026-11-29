@@ -12,7 +12,9 @@ import com.mrgregles.bsp_teleport.data.TeleportData;
 import com.mrgregles.bsp_teleport.data.Warp;
 import com.mrgregles.bsp_teleport.network.PlayerDirectory;
 import com.mrgregles.bsp_teleport.storage.Storage;
+import com.mrgregles.bsp_teleport.util.ServerText;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,6 +26,7 @@ import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -287,7 +290,11 @@ public final class PortalActions {
             core.setMode(PortalCoreBlockEntity.Mode.MANUAL);
         }
         Portals.doorsChanged(core);
-        return done(player, core, (open ? "open" : "closed") + " (manual)");
+        boolean done = done(player, core, (open ? "open" : "closed") + " (manual)");
+        if (open && Portals.heldShut(player.server)) {
+            player.displayClientMessage(ServerText.msg("portal.still_held", TeleportConfig.serverName()), false);
+        }
+        return done;
     }
 
     public static boolean setLocked(ServerPlayer player, PortalCoreBlockEntity core, boolean locked) {
@@ -386,14 +393,34 @@ public final class PortalActions {
 
     /** open, close, lock or unlock a portal anywhere; a portal on another server is asked over Redis. */
     public static boolean command(ServerPlayer player, PortalRow row, String command) {
+        return command(player.server, chat(player), row, command);
+    }
+
+    /** T94 (D237): the same from any command source, the console included; {@code out} gets the reply. */
+    public static boolean command(MinecraftServer server, Consumer<Component> out, PortalRow row, String command) {
         if (row.server().equals(TeleportConfig.serverName())) {
-            if (!Portals.applyCommand(player.server, row.id(), command)) {
-                return fail(player, "portal.not_loaded", row.name());
+            if (!Portals.applyCommand(server, row.id(), command)) {
+                out.accept(ServerText.msg("portal.not_loaded", row.name()));
+                return false;
             }
         } else if (!Messenger.portalCommand(row.server(), row.id(), command)) {
-            return fail(player, "portal.no_network", row.name());
+            out.accept(ServerText.msg("portal.no_network", row.name()));
+            return false;
         }
-        tell(player, "portal.set", row.name(), command + (row.server().equals(TeleportConfig.serverName()) ? "" : " (asked " + row.server() + ")"));
+        out.accept(ServerText.msg("portal.set", row.name(), command + (row.server().equals(TeleportConfig.serverName()) ? "" : " (asked " + row.server() + ")")));
+        if (command.equals("open") && row.server().equals(TeleportConfig.serverName()) && Portals.heldShut(server)) {
+            out.accept(ServerText.msg("portal.still_held", TeleportConfig.serverName()));
+        }
+        return true;
+    }
+
+    /**
+     * T94 (D238): {@code /bsptp portal all close} holds every portal on this server shut, whatever its mode, until
+     * {@code all open}; the hold is saved with the world. Portals on other servers are not touched.
+     */
+    public static boolean holdAll(MinecraftServer server, Consumer<Component> out, boolean held) {
+        int n = Portals.holdAll(server, held);
+        out.accept(ServerText.msg(held ? "portal.all_held" : "portal.all_released", TeleportConfig.serverName(), n));
         return true;
     }
 
@@ -408,14 +435,36 @@ public final class PortalActions {
     }
 
     public static void listPortals(ServerPlayer player) {
+        listPortals(chat(player));
+    }
+
+    /** Every portal on the network (D240), for players and the console; a name with a space is quoted, ready to paste. */
+    public static void listPortals(Consumer<Component> out) {
         List<PortalRow> rows = Portals.rows().stream().sorted((a, b) -> a.server().equals(b.server()) ? a.name().compareTo(b.name()) : a.server().compareTo(b.server())).toList();
         if (rows.isEmpty()) {
-            tell(player, "portal.list_none");
+            out.accept(ServerText.msg("portal.list_none"));
             return;
         }
-        String text = rows.stream().map(r -> r.name() + " [" + r.server() + " " + r.x() + "," + r.y() + "," + r.z() + "] " + r.destination().describe() + " (" + r.status().toLowerCase(java.util.Locale.ROOT) + ")")
+        String text = rows.stream().map(r -> typedName(r.name()) + " [" + r.server() + " " + r.x() + "," + r.y() + "," + r.z() + "] " + r.destination().describe()
+                        + " (" + r.status().toLowerCase(java.util.Locale.ROOT) + (r.doors().isEmpty() ? "" : ", " + r.doors()) + ")")
                 .collect(Collectors.joining("\n"));
-        tell(player, "portal.list", rows.size(), "\n" + text);
+        out.accept(ServerText.msg("portal.list", rows.size(), "\n" + text));
+    }
+
+    /** The words under {@code /bsptp portal} that would be read instead of a portal of that name. */
+    private static final java.util.Set<String> WORDS = java.util.Set.of("all", "arrivalline", "arriveonly", "close", "closewhendown", "colour", "cooldown",
+            "del", "dest", "doors", "info", "list", "lock", "mode", "name", "open", "set", "warmup");
+
+    /** A portal name as a command takes it: in quotes when it has a space, a quote or a backslash, or is one of {@link #WORDS}. */
+    public static String typedName(String name) {
+        if (!name.isEmpty() && !WORDS.contains(name.toLowerCase(java.util.Locale.ROOT)) && name.chars().allMatch(c -> com.mojang.brigadier.StringReader.isAllowedInUnquotedString((char) c))) {
+            return name;
+        }
+        return "\"" + name.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+    }
+
+    private static Consumer<Component> chat(ServerPlayer player) {
+        return m -> player.displayClientMessage(m, false);
     }
 
     // Portal warps (D55)

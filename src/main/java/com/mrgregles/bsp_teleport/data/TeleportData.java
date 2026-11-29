@@ -41,6 +41,8 @@ public class TeleportData extends SavedData {
     private final Map<UUID, List<AccessGrant>> accessGrants = new HashMap<>();
     private final Map<Integer, TokenAssignment> accessTokens = new LinkedHashMap<>();
     private final Set<String> restrictedServers = new LinkedHashSet<>();
+    /** T94 (D238): "/bsptp portal all close" holds every portal on this server shut until "all open"; survives a restart. */
+    private boolean portalsHeld;
     /** Where each player last logged out, for {@code /tpoffline}. */
     private final Map<UUID, Position> offline = new HashMap<>();
     /** Players who do not want teleport requests. */
@@ -303,6 +305,17 @@ public class TeleportData extends SavedData {
         setDirty();
     }
 
+    public boolean portalsHeld() {
+        return portalsHeld;
+    }
+
+    public void setPortalsHeld(boolean held) {
+        if (portalsHeld != held) {
+            portalsHeld = held;
+            setDirty();
+        }
+    }
+
     public boolean deletePortal(String id) {
         boolean removed = portals.remove(id) != null;
         if (removed) {
@@ -378,6 +391,7 @@ public class TeleportData extends SavedData {
         ListTag portalList = new ListTag();
         portals.values().forEach(r -> portalList.add(r.save()));
         tag.put("Portals", portalList);
+        tag.putBoolean("PortalsHeld", portalsHeld);
         ListTag grantList = new ListTag();
         accessGrants.values().forEach(list -> list.forEach(g -> grantList.add(g.save())));
         tag.put("AccessGrants", grantList);
@@ -431,6 +445,7 @@ public class TeleportData extends SavedData {
             Warp warp = Warp.load((CompoundTag) t);
             data.warps.put(warp.name(), warp);
         }
+        data.portalsHeld = tag.getBoolean("PortalsHeld");
         for (Tag t : tag.getList("Portals", Tag.TAG_COMPOUND)) {
             PortalRow row = PortalRow.load((CompoundTag) t);
             data.portals.put(row.id(), row);

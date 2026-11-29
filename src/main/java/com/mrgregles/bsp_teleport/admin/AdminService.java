@@ -280,7 +280,8 @@ public final class AdminService {
             new Entry("rtpMinY", TeleportConfig.RTP_MIN_Y, "INT", -2048, 2048, 8),
             new Entry("rtpMaxY", TeleportConfig.RTP_MAX_Y, "INT", -2048, 2048, 8),
             new Entry("backRestrictedWorlds", TeleportConfig.BACK_RESTRICTED_WORLDS, "LIST", 0, 255, 0),
-            new Entry("sounds", TeleportConfig.SOUNDS, "BOOL", 0, 1, 1));
+            new Entry("sounds", TeleportConfig.SOUNDS, "BOOL", 0, 1, 1),
+            new Entry("portalKeepLoaded", TeleportConfig.PORTAL_KEEP_LOADED, "BOOL", 0, 1, 1));
 
     @SuppressWarnings("unchecked")
     private static void setSetting(ServerPlayer player, String id, String value) {

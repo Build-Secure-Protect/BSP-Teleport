@@ -1,8 +1,14 @@
-# BSP-Teleport (next version)
+# BSP-Teleport 3.9.4 - 2026-11-29
 
-Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer. Works with 3.9.x clients and servers (the network protocol is unchanged); only the servers need it. The fix below needs BSP-Region Guard 0.9.0 or newer; with an older Region Guard, or none, nothing changes.
+Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer. Works with 3.9.x clients and servers (the network protocol is unchanged); only the servers need it. The `/back` fix below needs BSP-Region Guard 0.9.0 or newer; with an older Region Guard, or none, `/back` works as before.
+
+## Added
+
+**Open or close every portal on a server at once, from the console too.** `/bsptp portal all close` holds every portal on this server shut, whatever its mode, and the hold stays through a restart. `/bsptp portal all open` lifts it, and each portal goes back to its own setting: a portal closed by hand stays closed, and a clock portal follows its hours. `/bsptp portal list` and `/bsptp portal <name> open|close|lock|unlock|info` now work from the server console and command blocks, so a restart schedule can close the portals before a restart and open them after. The list quotes names with spaces, ready to paste.
 
 ## Fixed
+
+**The admin portal list no longer shows working portals as down.** After a restart, a portal nobody had gone near could show as "down, closed" until someone went to it, although it worked. Each server now keeps its portals' chunks loaded (not ticking), so their state is always current. Admins who would rather not keep the chunks loaded can turn off `portals.keepLoaded` (the panel's "Keep portal chunks loaded"). The server then re-checks a portal nobody is near whenever another server comes up or goes down, and every 5 minutes. A portal whose destination server really is down still shows as down, and closes as before when "close when down" is on.
 
 **`/back` never leaves you inside a mine that has reset.** If you left a server from inside a Region Guard mine (a teleport out, the server shutting down and moving everyone, or dying there), `/back` took you to where you stood, and once the mine had refilled you were stuck inside solid blocks. Now `/back` takes you to the mine's back warp, which admins set with `/rg mine backwarp`, or to the mine's reset spawn when it has none. `/back` is still free.
 
