@@ -1,3 +1,11 @@
+# BSP-Teleport 3.10.0 - 2026-12-08
+
+Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer. **Update clients and servers together:** the band's network protocol changes (12), so a 3.9.x client cannot join a server on this version, or the other way round.
+
+## Fixed
+
+**Rank rules are picked from your LuckPerms ranks, not typed.** On a warp's rules (the admin panel) and a portal's ACCESS tab, choosing RANK now shows every LuckPerms rank as a button, each track in its own order, then the ranks on no track. Click a rank to add it, click it again to remove it. A rank whose higher ranks inherit it says "(and above)". A rule naming a rank LuckPerms doesn't have shows "Not in LuckPerms" in red, and the server refuses a rank that doesn't exist and names the closest one. Before, a typo locked every player out without a word. Without LuckPerms on the server, the text box stays as before.
+
 # BSP-Teleport 3.9.4 - 2026-11-29
 
 Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer. Works with 3.9.x clients and servers (the network protocol is unchanged); only the servers need it. The `/back` fix below needs BSP-Region Guard 0.9.0 or newer; with an older Region Guard, or none, `/back` works as before.

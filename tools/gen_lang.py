@@ -283,6 +283,8 @@ MESSAGES = {
     "access.paid_split_spent": "Paid %s from store credit (%s is now spent) and %s from your bank.",
     "access.refunded": "You did not move, so what you paid has been given back.",
     "access.bank_refused": "The payment of %s did not go through, so nothing was taken. Check your balance, or try again in a moment.",
+    # B53 (D244): a rank LuckPerms does not have
+    "access.rank_unknown": "LuckPerms has no rank called %s. The closest one is %s.",
     "access.rule_bad": "That rule makes no sense: rank and node need a name, item needs an item id, coins needs an amount.",
     "access.rule_full": "At most %s rules.",
 }
@@ -571,6 +573,11 @@ OTHER = {
     "screen.bsp_teleport.admin.setting.rtpMaxY": "Random: highest Y",
     "screen.bsp_teleport.admin.setting.backRestrictedWorlds": "/back never returns to (worlds, comma-separated)",
     "screen.bsp_teleport.admin.setting.sounds": "Sounds",
+    # B53 (D241 to D244): the rank board
+    "screen.bsp_teleport.rank.other": "Other",
+    "screen.bsp_teleport.rank.and_above": "(and above)",
+    "screen.bsp_teleport.rank.unknown": "Not in LuckPerms",
+    "screen.bsp_teleport.rank.more": "+%s more ranks: type one",
     "screen.bsp_teleport.admin.setting.portalKeepLoaded": "Keep portal chunks loaded",
     "screen.bsp_teleport.admin.reload": "Reload file",
     "screen.bsp_teleport.admin.saved": "Saved to the config file.",

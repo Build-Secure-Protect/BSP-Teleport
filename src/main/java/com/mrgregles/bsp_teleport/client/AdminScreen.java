@@ -568,15 +568,24 @@ public class AdminScreen extends Screen {
             refreshBoxes();
         });
         y += 12;
-        small(g, Component.translatable("screen.bsp_teleport.portal.rules_help").getString(), left + 10, y, MUTED);
-        y += 10;
         List<com.mrgregles.bsp_teleport.access.AccessRule> rules = com.mrgregles.bsp_teleport.access.AccessRule.parseList(w.rules());
+        // B53 (D241): with LuckPerms' ranks, RANK shows the rank board in place of the text box; it takes room from the list.
+        // Audit: capped so at least two rule rows stay in view, and the help line gives way to it.
+        List<com.mrgregles.bsp_teleport.access.RankInfo> ranks = data.ranks();
+        boolean board = !data.readOnly() && warpRuleKind.equals("RANK") && !ranks.isEmpty();
+        int[] hidden = {0};
+        int boardH = board ? RankBoard.draw(null, font, left + 12, 0, W - 24, 80, ranks, rules, new ArrayList<>(), hidden) : 0;
+        if (!board) {
+            small(g, Component.translatable("screen.bsp_teleport.portal.rules_help").getString(), left + 10, y, MUTED);
+            y += 10;
+        }
+        int listEnd = top + H - 64 - (board ? boardH - 16 + (hidden[0] > 0 ? 16 : 0) + 2 : 0);
         if (rules.isEmpty()) {
             small(g, Component.translatable("screen.bsp_teleport.portal.rules_none").getString(), left + 12, y + 2, DIM);
             y += 14;
         }
         for (int i = 0; i < rules.size(); i++) {
-            if (y + 14 > top + H - 64) {
+            if (y + 14 > listEnd) {
                 // Audit: more rules than fit above the add row; the rest are listed by /bsptp.
                 small(g, "+" + (rules.size() - i), left + 14, y + 3, MUTED);
                 y += 14;
@@ -591,11 +600,16 @@ public class AdminScreen extends Screen {
                 HoursBar.draw(g, left + 36, y + 3, 70, 6, hours, -1);
                 small(g, clip(hours.describe(), W - 150), left + 112, y + 3, TEXT);
             } else {
-                small(g, clip(rules.get(i).describe(), W - 70), left + 14, y + 3, TEXT);
+                boolean unknown = RankBoard.unknown(rules.get(i), ranks);
+                small(g, clip(RankBoard.describe(rules.get(i), ranks), unknown ? W - 150 : W - 70), left + 14, y + 3, TEXT);
             }
+            int right = left + W - 12;
             if (!data.readOnly()) {
                 int index = i;
-                button(g, left + W - 14, y, Component.translatable("screen.bsp_teleport.admin.del").getString(), BAD, BAD, () -> send(AdminAction.WARP_RULE_DEL, w.name() + ";" + index));
+                right = button(g, left + W - 14, y, Component.translatable("screen.bsp_teleport.admin.del").getString(), BAD, BAD, () -> send(AdminAction.WARP_RULE_DEL, w.name() + ";" + index)) - 2;
+            }
+            if (RankBoard.unknown(rules.get(i), ranks)) {
+                RankBoard.unknownTag(g, font, right, y); // D244
             }
             y += 14;
         }
@@ -615,6 +629,37 @@ public class AdminScreen extends Screen {
             px += pw + 3;
         }
         y += 16;
+        if (board) {
+            List<RankBoard.Spot> spots = new ArrayList<>();
+            RankBoard.draw(g, font, left + 12, y, W - 24, boardH, ranks, rules, spots, hidden);
+            for (RankBoard.Spot spot : spots) {
+                hits.add(new Hit(spot.x(), spot.y(), spot.w(), 12, () -> {
+                    // Audit: removed by name, so a double click cannot take out the rule that moved into its place.
+                    if (RankBoard.isUsed(rules, spot.rank())) {
+                        send(AdminAction.WARP_RULE_DEL, w.name() + ";rank:" + spot.rank());
+                    } else {
+                        send(AdminAction.WARP_RULE_ADD, w.name() + ";RANK;" + spot.rank() + ";;false");
+                    }
+                }));
+            }
+            y += boardH + 4;
+            textBox.visible = false;
+            nameBox.visible = hidden[0] > 0;
+            if (hidden[0] == 0) {
+                return;
+            }
+            // More ranks than fit: the rest can still be typed (the server checks the name).
+            small(g, Component.translatable("screen.bsp_teleport.rank.more", hidden[0]).getString(), left + 136, y + 3, MUTED);
+            nameBox.setX(left + 12);
+            nameBox.setY(y);
+            nameBox.setWidth(120);
+            nameBox.setHint(Component.translatable("screen.bsp_teleport.portal.rule_value"));
+            button(g, left + W - 14, y + 1, Component.translatable("screen.bsp_teleport.portal.rule_add").getString(), TQ, TQ, () -> {
+                send(AdminAction.WARP_RULE_ADD, w.name() + ";RANK;" + nameBox.getValue().trim() + ";;false");
+                nameBox.setValue("");
+            });
+            return;
+        }
         nameBox.setX(left + 12);
         nameBox.setY(y);
         nameBox.setWidth(120);

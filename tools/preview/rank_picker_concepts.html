@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rank Picker Concepts</title>
+<style>
+/* VOICE: the mod's own Holo HUD, an admin tool, plain and exact.
+   IDEA: the rule editor as it stands in game, with the typed rank box swapped for a pick from LuckPerms.
+   PICTURE: three working sheets (A board, B stepper, C typed with suggestions), each with its rule list and add row.
+   COLOUR and TYPE: the HUD's dark panel, turquoise and violet frames, gold for picks, red for a rank LuckPerms does not have.
+   LAYOUT: controls on top, three sheets side by side, stacking on a phone. */
+:root {
+  --bg: #0B0F14; --panel: #10151C; --inset: #0C0E12; --line: #2A2F3A;
+  --accent: #19D3B0; --violet: #B58CFF; --gold: #FFD23A; --bad: #FF6B5C; --ok: #8FE04A;
+  --text: #E6EAF2; --muted: #9AA3B5;
+  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif; --mono: Menlo, Monaco, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; min-width: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); margin: 0; padding: 24px max(16px, 4vw); overflow-x: clip; }
+h1 { font-size: 30px; line-height: 1.1; margin: 0 0 8px; text-wrap: balance; }
+h2 { font-size: 16px; margin: 0 0 4px; color: var(--gold); }
+p, li { color: var(--muted); font-size: 15px; line-height: 1.5; max-width: 78ch; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin: 18px 0; padding: 10px 12px; border: 1px solid var(--line); background: var(--inset); }
+.controls .label { font-size: 13px; color: var(--muted); }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.seg button { font: inherit; font-size: 13px; font-weight: bold; color: var(--muted); background: var(--inset); border: 1px solid var(--line); padding: 8px 10px; min-height: 36px; cursor: pointer; }
+.seg button.on { color: var(--gold); border-color: var(--gold); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.sheets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 20px; align-items: start; }
+.sheet { display: flex; flex-direction: column; gap: 10px; }
+.hud { background: var(--panel); border: 2px solid var(--violet); padding: 12px 14px 14px; font-size: 13px; }
+.title { font-weight: bold; letter-spacing: 1px; text-transform: uppercase; font-size: 14px; color: var(--violet); }
+.help { color: var(--muted); font-size: 13px; margin: 4px 0 8px; line-height: 1.4; }
+.pills { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.pill { border: 1px solid var(--line); background: var(--inset); color: var(--muted); font-size: 11px; font-weight: bold; padding: 4px 6px; text-transform: uppercase; }
+.pill.on { border-color: var(--violet); color: var(--violet); }
+.row { border: 1px solid var(--line); background: var(--inset); padding: 5px 8px; margin: 4px 0; display: flex; align-items: center; gap: 8px; min-height: 30px; flex-wrap: wrap; }
+.row .grow { flex: 1 1 auto; }
+.row.badb { border-color: var(--bad); }
+.key { font: inherit; border: 1px solid var(--accent); color: var(--accent); background: var(--inset); font-size: 11px; font-weight: bold; padding: 4px 8px; text-transform: uppercase; cursor: pointer; white-space: nowrap; }
+.key.r { border-color: var(--bad); color: var(--bad); }
+.key.d { border-color: var(--line); color: var(--muted); cursor: default; }
+.chip { font-size: 10px; font-weight: bold; padding: 2px 5px; border: 1px solid var(--bad); color: var(--bad); white-space: nowrap; }
+.muted { color: var(--muted); }
+.gold { color: var(--gold); }
+.lane { margin: 8px 0 2px; font-size: 11px; color: var(--muted); }
+.board { display: flex; flex-wrap: wrap; gap: 4px; }
+.rk { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--inset); color: var(--text); padding: 5px 7px; cursor: pointer; min-height: 30px; }
+.rk:hover { border-color: var(--gold); color: var(--gold); }
+.rk.used { border-color: var(--accent); color: var(--accent); }
+.rk small { color: var(--muted); font-size: 10px; margin-left: 3px; }
+.step { display: flex; align-items: center; gap: 6px; flex: 1 1 200px; }
+.step .val { flex: 1 1 auto; border: 1px solid var(--gold); background: var(--inset); padding: 5px 8px; text-align: center; }
+.step .val b { color: var(--gold); }
+.step .val div { color: var(--muted); font-size: 11px; }
+.box { font: 13px var(--mono); border: 1px solid var(--line); background: var(--inset); color: var(--text); padding: 6px 8px; flex: 1 1 160px; min-height: 32px; }
+.box.bad { border-color: var(--bad); }
+.sugg { border: 1px solid var(--line); background: var(--inset); margin-top: 2px; }
+.sugg button { display: flex; width: 100%; justify-content: space-between; font: inherit; font-size: 12px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text); padding: 6px 8px; cursor: pointer; text-align: left; }
+.sugg button:hover, .sugg button.hi { color: var(--gold); }
+.sugg span { color: var(--muted); font-size: 11px; }
+.verdict { border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.verdict b { color: var(--text); }
+.note { font-size: 12px; color: var(--gold); margin: 6px 0 0; }
+.sample { font-size: 12px; color: var(--muted); margin-top: 18px; }
+</style>
+</head>
+<body>
+<h1>Picking a rank for a warp or portal rule</h1>
+<p>Today the RANK rule is a box you type a group name into, and a typo locks everyone out without a word. Each concept below lists the ranks LuckPerms has (your BSP rank set: the playtime ladder, staff and the achievement ranks), so the admin picks one instead. Click to try them. A rule already on the list that names a rank LuckPerms no longer has is marked in red in all three.</p>
+
+<div class="controls" role="group" aria-label="Preview state">
+  <span class="label">Screen</span>
+  <div class="seg" id="seg-screen">
+    <button type="button" data-v="warp" class="on">Admin panel: warp rules</button>
+    <button type="button" data-v="portal">Portal screen: ACCESS</button>
+  </div>
+  <span class="label">LuckPerms on this server</span>
+  <div class="seg" id="seg-lp">
+    <button type="button" data-v="yes" class="on">Yes</button>
+    <button type="button" data-v="no">No</button>
+  </div>
+  <button type="button" class="key r" id="reset">Reset rules</button>
+</div>
+
+<div class="sheets" id="sheets"></div>
+<p class="sample">The warp "arena" and its rules are sample content. Ranks, display names and order come from BSP-Luckperms' bsp-ranks set.</p>
+
+<script>
+{
+const LADDER = ["wanderer:Wanderer","settler:Settler","recruit:Recruit","scout:Scout","sentinel:Sentinel","warden:Warden","vanguard:Vanguard","captain:Captain","commander:Commander","marshal:Marshal","warlord:Warlord","legend:Legend"].map((s, i) => { const [n, d] = s.split(":"); return { n, d, lane: "Playtime ladder", step: i + 1 }; });
+const STAFF = ["moderator:Moderator","staff:Staff","admin:Admin"].map(s => { const [n, d] = s.split(":"); return { n, d, lane: "Staff" }; });
+const OTHER = ["season_champion:Season Champion","totem_reaver:Totem Reaver","titan_slayer:Titan Slayer","headhunter:Headhunter","bulwark:Bulwark","founder:Founder","sanctuary:Sanctuary Keeper","default:default"].map(s => { const [n, d] = s.split(":"); return { n, d, lane: "Achievements and other" }; });
+const RANKS = [...LADDER, ...STAFF, ...OTHER];
+const byName = n => RANKS.find(r => r.n === n.toLowerCase());
+const START = () => [{ k: "rank", v: "warden" }, { k: "rank", v: "wardne" }, { k: "coins", v: "50" }];
+const state = { screen: "warp", lp: true, rules: { A: START(), B: START(), C: START() }, stepB: 5, typed: "", hi: 0 };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const reach = r => r.step ? (r.step < 12 ? esc(LADDER[r.step].d) + " and above also pass" : "top of the ladder") : r.lane === "Staff" ? "staff rank" : "given for a feat";
+
+function rulesHtml(id) {
+  return state.rules[id].map((r, i) => {
+    const missing = r.k === "rank" && state.lp && !byName(r.v);
+    const rank = r.k === "rank" ? byName(r.v) : null;
+    const text = r.k === "rank" ? "rank " + esc(rank ? rank.d : r.v) : "coins " + esc(r.v);
+    return `<div class="row${missing ? " badb" : ""}"><span class="grow">${text}${rank && rank.step && rank.step < 12 ? ' <span class="muted">(and above)</span>' : ""}</span>${missing ? '<span class="chip">not in LuckPerms</span>' : ""}<button type="button" class="key r" data-del="${id}:${i}">Del</button></div>`;
+  }).join("") || '<div class="row"><span class="muted">No rules: anyone may use it.</span></div>';
+}
+function head(id, name) {
+  const portal = state.screen === "portal";
+  return `<div class="hud"><div class="title">${portal ? "Arena gate · access" : "Rules of arena"}</div>
+    <div class="help">A player needs every rule below to ${portal ? "go through this portal" : "use this warp"}.</div>
+    ${rulesHtml(id)}
+    <div class="pills"><span class="pill on">Rank</span><span class="pill">Item</span><span class="pill">Node</span><span class="pill">Coins</span><span class="pill">Pieces</span><span class="pill">Token</span><span class="pill">Time</span></div>`;
+}
+const fallback = id => `<div class="row"><input class="box" id="fb-${id}" placeholder="group name" aria-label="Group name"><button type="button" class="key" data-fb="${id}">Add</button></div>
+  <div class="note">LuckPerms is not on this server: type the group name, as today.</div>`;
+
+function sheetA() {
+  let body = "";
+  if (!state.lp) body = fallback("A");
+  else for (const lane of ["Playtime ladder", "Staff", "Achievements and other"]) {
+    body += `<div class="lane">${lane}${lane === "Playtime ladder" ? " · a rank lets in every rank above it" : ""}</div><div class="board">` +
+      RANKS.filter(r => r.lane === lane).map(r => { const used = state.rules.A.some(x => x.k === "rank" && x.v === r.n); return `<button type="button" class="rk${used ? " used" : ""}" data-a="${r.n}" aria-pressed="${used}">${esc(r.d)}${r.step ? `<small>${r.step}</small>` : ""}</button>`; }).join("") + "</div>";
+  }
+  return `<div class="sheet"><h2>A · Rank board</h2>${head("A")}${body}</div>
+    <div class="verdict"><b>Every rank at once, one click adds it.</b> The ladder reads in order, so "Warden and above" is plain to see. Ranks already on the list show in turquoise; clicking one again removes it. Takes the most room: about four rows on the panel, so long rule lists scroll sooner.</div></div>`;
+}
+function sheetB() {
+  const r = RANKS[state.stepB];
+  const body = state.lp ? `<div class="row"><div class="step"><button type="button" class="key" data-b="-1" aria-label="Previous rank">◀</button>
+      <div class="val"><b>${esc(r.d)}</b><div>${esc(r.lane)}${r.step ? " " + r.step + "/12" : ""} · ${reach(r)}</div></div>
+      <button type="button" class="key" data-b="1" aria-label="Next rank">▶</button></div><button type="button" class="key" data-badd>Add</button></div>` : fallback("B");
+  return `<div class="sheet"><h2>B · Stepper</h2>${head("B")}${body}</div>
+    <div class="verdict"><b>Fits the row that is there today.</b> Arrows step through every rank, ladder first in order, then staff, then the rest; the line under the name says who else passes. Smallest change to the screens, but reaching "Founder" from "Wanderer" takes 18 clicks.</div></div>`;
+}
+function sheetC() {
+  const q = state.typed.trim().toLowerCase();
+  const list = q ? RANKS.filter(r => r.n.includes(q) || r.d.toLowerCase().includes(q)).slice(0, 6) : [];
+  const exact = q && byName(q.replace(/ /g, "_")) || RANKS.find(r => r.d.toLowerCase() === q);
+  const body = state.lp ? `<div class="row"><input class="box${q && !exact ? " bad" : ""}" id="c-in" value="${esc(state.typed)}" placeholder="start typing a rank" aria-label="Rank" autocomplete="off">
+      <button type="button" class="key${exact ? "" : " d"}" data-cadd ${exact ? "" : "disabled"}>Add</button></div>
+      ${list.length ? '<div class="sugg" role="listbox">' + list.map((r, i) => `<button type="button" role="option" class="${i === state.hi ? "hi" : ""}" data-c="${r.n}">${esc(r.d)}<span>${esc(r.lane)}${r.step ? " " + r.step + "/12" : ""}</span></button>`).join("") + "</div>" : ""}
+      ${q && !exact && !list.length ? '<div class="note" style="color:var(--bad)">LuckPerms has no rank called that.</div>' : ""}` : fallback("C");
+  return `<div class="sheet"><h2>C · Typed, with suggestions</h2>${head("C")}${body}</div>
+    <div class="verdict"><b>Keeps typing, but only a real rank can be added.</b> Suggestions appear under the box from the first letter; Add stays grey until the text is a rank LuckPerms has. Quick for admins who know the names, least help for those who do not. Needs a dropdown the HUD does not have yet.</div></div>`;
+}
+const sheets = document.getElementById("sheets");
+function draw() {
+  const focus = document.activeElement && document.activeElement.id === "c-in";
+  sheets.innerHTML = sheetA() + sheetB() + sheetC();
+  if (focus) { const i = document.getElementById("c-in"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+function add(id, name) {
+  const list = state.rules[id];
+  const at = list.findIndex(x => x.k === "rank" && x.v === name);
+  if (at >= 0) { if (id === "A") list.splice(at, 1); } else list.push({ k: "rank", v: name });
+}
+sheets.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.del) { const [id, i] = t.dataset.del.split(":"); state.rules[id].splice(+i, 1); }
+  else if (t.dataset.a) add("A", t.dataset.a);
+  else if (t.dataset.b) state.stepB = (state.stepB + +t.dataset.b + RANKS.length) % RANKS.length;
+  else if ("badd" in t.dataset) add("B", RANKS[state.stepB].n);
+  else if (t.dataset.c) { add("C", t.dataset.c); state.typed = ""; state.hi = 0; }
+  else if ("cadd" in t.dataset) { const q = state.typed.trim().toLowerCase(); const r = byName(q.replace(/ /g, "_")) || RANKS.find(x => x.d.toLowerCase() === q); if (r) { add("C", r.n); state.typed = ""; } }
+  else if (t.dataset.fb) { const v = document.getElementById("fb-" + t.dataset.fb).value.trim(); if (v) state.rules[t.dataset.fb].push({ k: "rank", v }); }
+  else return;
+  draw();
+});
+sheets.addEventListener("input", e => { if (e.target.id === "c-in") { state.typed = e.target.value; state.hi = 0; draw(); } });
+sheets.addEventListener("keydown", e => {
+  if (e.target.id !== "c-in") return;
+  const q = state.typed.trim().toLowerCase();
+  const list = q ? RANKS.filter(r => r.n.includes(q) || r.d.toLowerCase().includes(q)).slice(0, 6) : [];
+  if (e.key === "ArrowDown" && list.length) { state.hi = (state.hi + 1) % list.length; e.preventDefault(); draw(); }
+  else if (e.key === "ArrowUp" && list.length) { state.hi = (state.hi - 1 + list.length) % list.length; e.preventDefault(); draw(); }
+  else if (e.key === "Enter" && list.length) { add("C", list[state.hi].n); state.typed = ""; state.hi = 0; e.preventDefault(); draw(); }
+});
+function seg(id, key, map) {
+  document.getElementById(id).addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    for (const x of e.currentTarget.children) x.classList.toggle("on", x === b);
+    state[key] = map(b.dataset.v); draw();
+  });
+}
+seg("seg-screen", "screen", v => v);
+seg("seg-lp", "lp", v => v === "yes");
+document.getElementById("reset").addEventListener("click", () => { state.rules = { A: START(), B: START(), C: START() }; state.typed = ""; draw(); });
+draw();
+}
+</script>
+</body>
+</html>

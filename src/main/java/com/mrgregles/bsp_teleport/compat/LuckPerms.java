@@ -72,6 +72,22 @@ public final class LuckPerms {
         }
     }
 
+    /**
+     * B53 (D241 to D243): every group but {@code default}, for the rank board. Tracks first, those with the lowest
+     * weights first, each in its own order; then the groups on no track, heaviest first. Empty without LuckPerms.
+     */
+    public static java.util.List<com.mrgregles.bsp_teleport.access.RankInfo> ranks() {
+        if (!isPresent()) {
+            return java.util.List.of();
+        }
+        try {
+            return Impl.ranks();
+        } catch (RuntimeException | LinkageError e) {
+            BSPTeleport.LOGGER.warn("LuckPerms rank list failed: {}", e.toString());
+            return java.util.List.of();
+        }
+    }
+
     /** Forgets the cached answer, for tests. */
     public static void reset() {
         present = null;
@@ -98,6 +114,65 @@ public final class LuckPerms {
                 return Optional.of(user.getInheritedGroups(user.getQueryOptions()).stream().anyMatch(g -> g.getName().equalsIgnoreCase(group)));
             }
             return Optional.of(answer.asBoolean());
+        }
+
+        static java.util.List<com.mrgregles.bsp_teleport.access.RankInfo> ranks() {
+            net.luckperms.api.LuckPerms lp = net.luckperms.api.LuckPermsProvider.get();
+            java.util.Map<String, net.luckperms.api.model.group.Group> groups = new java.util.HashMap<>();
+            for (net.luckperms.api.model.group.Group g : lp.getGroupManager().getLoadedGroups()) {
+                // Audit: a name a rule could not carry (the rule list is split on ; | ,) is left off.
+                if (!g.getName().equalsIgnoreCase("default") && g.getName().matches("[A-Za-z0-9_.\\-]+")) {
+                    groups.put(g.getName().toLowerCase(java.util.Locale.ROOT), g);
+                }
+            }
+            // Audit: this server's own contexts, as the permission check sees them, not every context at once.
+            net.luckperms.api.query.QueryOptions query = lp.getContextManager().getStaticQueryOptions();
+            java.util.List<net.luckperms.api.track.Track> tracks = new java.util.ArrayList<>(lp.getTrackManager().getLoadedTracks());
+            tracks.sort(java.util.Comparator.comparingInt((net.luckperms.api.track.Track t) -> t.getGroups().stream()
+                    .map(n -> groups.get(n.toLowerCase(java.util.Locale.ROOT))).filter(java.util.Objects::nonNull)
+                    .mapToInt(g -> g.getWeight().orElse(0)).min().orElse(Integer.MAX_VALUE)).thenComparing(net.luckperms.api.track.Track::getName));
+            java.util.List<com.mrgregles.bsp_teleport.access.RankInfo> out = new java.util.ArrayList<>();
+            java.util.Set<String> placed = new java.util.HashSet<>();
+            for (net.luckperms.api.track.Track t : tracks) {
+                java.util.List<net.luckperms.api.model.group.Group> rungs = new java.util.ArrayList<>();
+                for (String n : t.getGroups()) {
+                    net.luckperms.api.model.group.Group g = groups.get(n.toLowerCase(java.util.Locale.ROOT));
+                    if (g != null && !placed.contains(g.getName())) {
+                        rungs.add(g);
+                    }
+                }
+                java.util.List<java.util.Set<String>> inherits = new java.util.ArrayList<>();
+                for (net.luckperms.api.model.group.Group g : rungs) {
+                    java.util.Set<String> names = new java.util.HashSet<>();
+                    g.getInheritedGroups(query).forEach(h -> names.add(h.getName().toLowerCase(java.util.Locale.ROOT)));
+                    inherits.add(names);
+                }
+                for (int i = 0; i < rungs.size(); i++) {
+                    net.luckperms.api.model.group.Group g = rungs.get(i);
+                    boolean above = false;
+                    for (int j = i + 1; j < rungs.size() && !above; j++) {
+                        above = inherits.get(j).contains(g.getName().toLowerCase(java.util.Locale.ROOT));
+                    }
+                    placed.add(g.getName());
+                    out.add(new com.mrgregles.bsp_teleport.access.RankInfo(g.getName(), displayOf(g), t.getName(), i + 1, above));
+                }
+            }
+            java.util.List<net.luckperms.api.model.group.Group> rest = new java.util.ArrayList<>();
+            for (net.luckperms.api.model.group.Group g : groups.values()) {
+                if (!placed.contains(g.getName())) {
+                    rest.add(g);
+                }
+            }
+            rest.sort(java.util.Comparator.comparingInt((net.luckperms.api.model.group.Group g) -> -g.getWeight().orElse(0)).thenComparing(net.luckperms.api.model.group.Group::getName));
+            for (net.luckperms.api.model.group.Group g : rest) {
+                out.add(new com.mrgregles.bsp_teleport.access.RankInfo(g.getName(), displayOf(g), "", 0, false));
+            }
+            return out;
+        }
+
+        private static String displayOf(net.luckperms.api.model.group.Group g) {
+            String d = g.getDisplayName();
+            return d == null || d.isBlank() ? g.getName() : d;
         }
 
         static Optional<Boolean> checkLoggingIn(java.util.UUID player, String node, long waitMs) {

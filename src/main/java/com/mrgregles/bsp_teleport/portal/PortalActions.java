@@ -350,6 +350,13 @@ public final class PortalActions {
         if (rule == null) {
             return fail(player, "access.rule_bad");
         }
+        rule = com.mrgregles.bsp_teleport.access.Ranks.checked(player, rule); // B53 (D244)
+        if (rule == null) {
+            return false;
+        }
+        if (com.mrgregles.bsp_teleport.access.Ranks.duplicate(rules, rule)) {
+            return true; // audit: already there (a double click on the rank board)
+        }
         List<com.mrgregles.bsp_teleport.access.AccessRule> next = com.mrgregles.bsp_teleport.access.AccessRule.add(rules, rule);
         if (next == null) {
             return refuseRule(player, rules, rule);
@@ -367,6 +374,12 @@ public final class PortalActions {
 
     public static boolean badHours(ServerPlayer player) {
         return fail(player, "portal.bad_hours", com.mrgregles.bsp_teleport.access.OpenHours.MAX);
+    }
+
+    /** B53 audit: the rank board removes a RANK rule by its rank, so a stale index cannot hit another rule. */
+    public static boolean removeRankRule(ServerPlayer player, PortalCoreBlockEntity core, String rank) {
+        int index = com.mrgregles.bsp_teleport.access.Ranks.indexOfRank(core.rules(), rank);
+        return index >= 0 && removeRule(player, core, index);
     }
 
     public static boolean removeRule(ServerPlayer player, PortalCoreBlockEntity core, int index) {

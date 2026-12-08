@@ -663,3 +663,17 @@ Servers only. The GameTests (`PortalHoldGameTests`) cover the chunk ticket, the 
 10. Restart the server: its portals are still held shut. `bsptp portal all open`: each goes back to its own setting. A portal closed by hand stays closed, and a clock portal follows its hours.
 11. While held, `/bsptp portal <name> open` says the portal is still held shut until `all open`.
 12. A Pterodactyl schedule that sends `bsptp portal all close` before a restart and `bsptp portal all open` after it works the same way.
+
+## Rank rules picked from LuckPerms (B53), 2026-12-08
+
+Client and servers on this version (protocol 12), with the BSP LuckPerms build and the bsp-ranks set imported. The GameTests (`RankRuleGameTests`) cover the server's check with a stand-in rank list and the list reaching the panel's data; the real LuckPerms list and both screens are this check.
+
+1. Open the admin panel, WARPS, a warp's Rules button, and choose RANK. The text box is gone. Every rank shows as a button: the RANKUP line first (Wanderer 1 to Legend 12, in order), then STAFF (Moderator, Staff, Admin), then OTHER (the achievement ranks). `default` is not there.
+2. Click Warden: the rule "rank Warden (and above)" appears and the Warden button turns turquoise. Click Warden again: the rule goes. Double-click a rank quickly: it is added once (or removed once), and no other rule changes.
+3. Add Legend: it says "rank Legend", with no "(and above)", since it is the top of the ladder. Add Moderator: "(and above)" shows only if Staff inherits Moderator in your LuckPerms setup.
+4. As a player with Vanguard, use the warp with the Warden rule: it lets you in. As a Settler: refused with "You need the rank warden."
+5. With RANK chosen on the admin panel, the help line above the list gives way to the board and at least two rule rows stay in view; the rest show as "+N" (choose another kind to see them all). On a warp with an old typed rule naming a rank that doesn't exist (make one on an older version, or delete a group with `/lp deletegroup` after adding it): its row shows "NOT IN LUCKPERMS" in red, and Del removes it.
+6. The same on a portal: Portal Core screen, ACCESS tab, RANK. Steps 1 to 3 and 5 work the same there.
+7. With many ranks (more than fit), a "+N more ranks: type one" line and a text box appear under the board. Type a real rank: added. Type a misspelt one: refused with "LuckPerms has no rank called ... The closest one is ...".
+8. On a server without LuckPerms (or in single player), RANK shows the text box as before and takes any name.
+9. A 3.9.4 client joining a server on this version (or the other way round) is refused at login with Forge's channel mismatch, not kicked later.

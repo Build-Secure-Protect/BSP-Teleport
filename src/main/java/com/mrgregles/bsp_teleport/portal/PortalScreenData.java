@@ -12,7 +12,8 @@ public record PortalScreenData(BlockPos pos, boolean readOnly, String server, St
                                String colour, String doorStyle, String facing, String arrivalLine, String mode, boolean openWhenPowered, boolean powered,
                                String hours, int nowMinute, int gameOpenAt, int gameCloseAt, String zone, boolean locked, boolean closeWhenDown, int cooldown,
                                String doors, boolean lit, List<WarpEntry> warps, List<String> servers, String rules, int accessToken,
-                               List<DestEntry> dests, List<PortalEntry> portals, int maxDests, int warmup) {
+                               List<DestEntry> dests, List<PortalEntry> portals, int maxDests, int warmup,
+                               List<com.mrgregles.bsp_teleport.access.RankInfo> ranks) {
 
     public record WarpEntry(String name, String server, boolean portal) {
     }
@@ -71,6 +72,7 @@ public record PortalScreenData(BlockPos pos, boolean readOnly, String server, St
         }
         buf.writeVarInt(maxDests);
         buf.writeVarInt(warmup);
+        com.mrgregles.bsp_teleport.access.RankInfo.writeList(buf, ranks); // B53, protocol 12
     }
 
     public static PortalScreenData decode(FriendlyByteBuf buf) {
@@ -102,7 +104,8 @@ public record PortalScreenData(BlockPos pos, boolean readOnly, String server, St
         }
         return new PortalScreenData(pos, readOnly, server, world, name, status, maxSize, maxOpening, width, height, cells, destKind, destTarget, destText, partner,
                 arriveOnly, colour, doorStyle, facing, arrivalLine, mode, openWhenPowered, powered, hours, nowMinute, gameOpenAt, gameCloseAt, zone, locked,
-                closeWhenDown, cooldown, doors, lit, warps, servers, buf.readUtf(), buf.readVarInt(), readDests(buf), readPortals(buf), buf.readVarInt(), buf.readVarInt());
+                closeWhenDown, cooldown, doors, lit, warps, servers, buf.readUtf(), buf.readVarInt(), readDests(buf), readPortals(buf), buf.readVarInt(), buf.readVarInt(),
+                com.mrgregles.bsp_teleport.access.RankInfo.readList(buf));
     }
 
     private static List<DestEntry> readDests(FriendlyByteBuf buf) {

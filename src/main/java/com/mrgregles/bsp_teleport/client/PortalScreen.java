@@ -643,12 +643,18 @@ public class PortalScreen extends Screen {
         small(g, clip(Component.translatable("screen.bsp_teleport.portal.rules_help").getString(), W - 24), left + 12, y, MUTED);
         y += 10;
         List<com.mrgregles.bsp_teleport.access.AccessRule> rules = com.mrgregles.bsp_teleport.access.AccessRule.parseList(data.rules());
+        // B53 (D241): with LuckPerms' ranks, RANK shows the rank board in place of the text box; it takes room from the list.
+        List<com.mrgregles.bsp_teleport.access.RankInfo> ranks = data.ranks();
+        boolean board = !ro() && ruleKind.equals("RANK") && !ranks.isEmpty();
+        int[] hidden = {0};
+        int boardH = board ? RankBoard.draw(null, font, left + 12, 0, W - 24, 96, ranks, rules, new ArrayList<>(), hidden) : 0;
+        int listEnd = top + H - 60 - (board ? boardH - 16 + (hidden[0] > 0 ? 16 : 0) + 2 : 0);
         if (rules.isEmpty()) {
             small(g, Component.translatable("screen.bsp_teleport.portal.rules_none").getString(), left + 12, y + 2, DIM);
             y += 14;
         }
         for (int i = 0; i < rules.size(); i++) {
-            if (y + 14 > top + H - 60) {
+            if (y + 14 > listEnd) {
                 // D131: more rules than fit; the rest stay on the server and show in /bsptp portal <name> info.
                 small(g, "+" + (rules.size() - i), left + 14, y + 3, MUTED);
                 y += 14;
@@ -662,11 +668,16 @@ public class PortalScreen extends Screen {
                 HoursBar.draw(g, left + 36, y + 3, 96, 6, r.hours(), data.nowMinute());
                 small(g, clip(r.hours().describe(), W - 190), left + 138, y + 3, TEXT);
             } else {
-                small(g, clip(r.describe(), W - 70), left + 14, y + 3, TEXT);
+                boolean unknown = RankBoard.unknown(r, ranks);
+                small(g, clip(RankBoard.describe(r, ranks), unknown ? W - 150 : W - 70), left + 14, y + 3, TEXT);
             }
+            int right = left + W - 12;
             if (!ro()) {
                 int index = i;
-                button(g, left + W - 14, y, Component.translatable("screen.bsp_teleport.admin.del").getString(), BAD, BAD, () -> send(PortalScreenAction.RULE_DEL, String.valueOf(index)));
+                right = button(g, left + W - 14, y, Component.translatable("screen.bsp_teleport.admin.del").getString(), BAD, BAD, () -> send(PortalScreenAction.RULE_DEL, String.valueOf(index))) - 2;
+            }
+            if (RankBoard.unknown(r, ranks)) {
+                RankBoard.unknownTag(g, font, right, y); // D244
             }
             y += 14;
         }
@@ -687,6 +698,37 @@ public class PortalScreen extends Screen {
             box1.setValue("");
             box2.setValue("");
             boxesFilled = true;
+        }
+        if (board) {
+            List<RankBoard.Spot> spots = new ArrayList<>();
+            RankBoard.draw(g, font, left + 12, y, W - 24, boardH, ranks, rules, spots, hidden);
+            for (RankBoard.Spot spot : spots) {
+                hits.add(new Hit(spot.x(), spot.y(), spot.w(), 12, () -> {
+                    // Audit: removed by name, so a double click cannot take out the rule that moved into its place.
+                    if (RankBoard.isUsed(rules, spot.rank())) {
+                        send(PortalScreenAction.RULE_DEL, "rank:" + spot.rank());
+                    } else {
+                        send(PortalScreenAction.RULE_ADD, "RANK;" + spot.rank() + ";;false");
+                    }
+                }));
+            }
+            y += boardH + 4;
+            box2.visible = false;
+            box1.visible = hidden[0] > 0;
+            if (hidden[0] == 0) {
+                return;
+            }
+            // More ranks than fit: the rest can still be typed (the server checks the name).
+            small(g, Component.translatable("screen.bsp_teleport.rank.more", hidden[0]).getString(), left + 168, y + 3, MUTED);
+            box1.setX(left + 12);
+            box1.setY(y);
+            box1.setWidth(150);
+            box1.setHint(Component.translatable("screen.bsp_teleport.portal.rule_value"));
+            button(g, left + W - 14, y + 1, Component.translatable("screen.bsp_teleport.portal.rule_add").getString(), TQ, TQ, () -> {
+                send(PortalScreenAction.RULE_ADD, "RANK;" + box1.getValue().trim() + ";;false");
+                boxesFilled = false;
+            });
+            return;
         }
         switch (ruleKind) {
             case "RANK", "NODE" -> {

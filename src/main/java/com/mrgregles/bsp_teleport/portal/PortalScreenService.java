@@ -93,7 +93,13 @@ public final class PortalScreenService {
                     PortalActions.addRule(player, core, rule);
                 }
             }
-            case RULE_DEL -> PortalActions.removeRule(player, core, parseInt(a));
+            case RULE_DEL -> {
+                if (a.startsWith("rank:")) {
+                    PortalActions.removeRankRule(player, core, a.substring(5));
+                } else {
+                    PortalActions.removeRule(player, core, parseInt(a));
+                }
+            }
             case DEST_ADD -> PortalActions.addDestination(player, core, PortalActions.resolve(player, core, a, b), "");
             case DEST_DEL -> PortalActions.removeDestination(player, core, parseInt(a));
             case DEST_UP -> PortalActions.moveDestinationUp(player, core, parseInt(a));
@@ -144,7 +150,8 @@ public final class PortalScreenService {
                 core.getBlockState().getValue(PortalCoreBlock.FACING).getName(), core.arrivalLine(), core.mode().name(), core.openWhenPowered(), core.powered(),
                 core.hours().encode(), com.mrgregles.bsp_teleport.access.OpenHours.now(), core.gameOpenAt(), core.gameCloseAt(), PortalCoreBlockEntity.zone().getId(), core.isLocked(),
                 core.closeWhenDown(), core.cooldownSeconds(), core.doorWord(), core.lit(), warps, servers,
-                com.mrgregles.bsp_teleport.access.AccessRule.serializeList(core.rules()), tokenFor(player, core), dests, portals, PortalActions.maxDestinations(), core.warmupSeconds());
+                com.mrgregles.bsp_teleport.access.AccessRule.serializeList(core.rules()), tokenFor(player, core), dests, portals, PortalActions.maxDestinations(), core.warmupSeconds(),
+                com.mrgregles.bsp_teleport.access.Ranks.list());
     }
 
     /** The token that sells access to this portal (D86, TOKEN rule), or 0. */

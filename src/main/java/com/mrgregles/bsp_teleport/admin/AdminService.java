@@ -186,14 +186,17 @@ public final class AdminService {
             }
             case WARP_RULE_ADD -> {
                 String d = parts.length > 3 ? parts[3] : "", e = parts.length > 4 ? parts[4] : "";
-                com.mrgregles.bsp_teleport.access.AccessRule rule = com.mrgregles.bsp_teleport.access.AccessRule.of(b, c, parseInt(d, 0), Boolean.parseBoolean(e));
-                if (rule == null) {
+                com.mrgregles.bsp_teleport.access.AccessRule typed = com.mrgregles.bsp_teleport.access.AccessRule.of(b, c, parseInt(d, 0), Boolean.parseBoolean(e));
+                // B53 (D244): a rank LuckPerms does not have is refused, with the closest one named.
+                com.mrgregles.bsp_teleport.access.AccessRule rule = com.mrgregles.bsp_teleport.access.Ranks.checked(player, typed);
+                if (typed == null) {
                     tell(player, b.equalsIgnoreCase("TIME") ? "portal.bad_hours" : "access.rule_bad", com.mrgregles.bsp_teleport.access.OpenHours.MAX);
-                } else {
+                } else if (rule != null) {
                     // D158: a TIME rule joins the warp's TIME rule; a refusal leaves the warp as it was.
                     Warp current = TeleportData.get(player.server).warp(a);
                     List<com.mrgregles.bsp_teleport.access.AccessRule> rules = current == null ? List.of() : com.mrgregles.bsp_teleport.access.AccessRule.parseList(current.rules());
-                    List<com.mrgregles.bsp_teleport.access.AccessRule> next = com.mrgregles.bsp_teleport.access.AccessRule.add(rules, rule);
+                    List<com.mrgregles.bsp_teleport.access.AccessRule> next = com.mrgregles.bsp_teleport.access.Ranks.duplicate(rules, rule) ? rules
+                            : com.mrgregles.bsp_teleport.access.AccessRule.add(rules, rule);
                     if (current != null && next == null) {
                         com.mrgregles.bsp_teleport.portal.PortalActions.refuseRule(player, rules, rule);
                     } else {
@@ -203,9 +206,10 @@ public final class AdminService {
                 open(player);
             }
             case WARP_RULE_DEL -> {
-                int index = parseInt(b, -1);
                 editWarp(player, a, w -> {
                     List<com.mrgregles.bsp_teleport.access.AccessRule> rules = com.mrgregles.bsp_teleport.access.AccessRule.parseList(w.rules());
+                    // B53 audit: the rank board removes by name ("rank:<name>"), the Del buttons by index.
+                    int index = b.startsWith("rank:") ? com.mrgregles.bsp_teleport.access.Ranks.indexOfRank(rules, b.substring(5)) : parseInt(b, -1);
                     if (index >= 0 && index < rules.size()) {
                         rules.remove(index);
                     }
@@ -358,7 +362,8 @@ public final class AdminService {
                     : new AdminData.TokenRow(n, t.kind().name().toLowerCase(java.util.Locale.ROOT), t.target(), t.rentHours(), t.hint(), t.price()));
         }
         return new AdminData(TeleportConfig.serverName(), !Permissions.isAdmin(player), Storage.status(player.server), Messenger.status(), settings, warps, servers, portals,
-                tokens, new ArrayList<>(AccessService.restricted(player.server)), AccessService.enabled(), TeleportConfig.singlePlayer());
+                tokens, new ArrayList<>(AccessService.restricted(player.server)), AccessService.enabled(), TeleportConfig.singlePlayer(),
+                com.mrgregles.bsp_teleport.access.Ranks.list());
     }
 
     private static int parseInt(String s, int fallback) {

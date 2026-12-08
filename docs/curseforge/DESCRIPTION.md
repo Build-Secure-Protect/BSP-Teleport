@@ -156,7 +156,7 @@ Admins get a SETTINGS key: the shop's name and screen message, and a grid of slo
 
 ### Rules on portals and warps
 
-Any portal or warp can carry rules an admin sets on the portal's ACCESS tab or the warp's Rules button on the panel: a **rank** (a LuckPerms group, this or better), a **held item** with a count, used up or not, a **permission node**, **coins per pass**, **token**, meaning bought access through an Access Token, and **time**, open hours each day in real-world time (up to four stretches). A warp with open hours shows OPEN or OPENS 03:00 on the band, and a portal entry leading to it is greyed while it is closed. Every rule must pass; admins always pass. Coins are charged and items taken only when the move actually happens.
+Any portal or warp can carry rules an admin sets on the portal's ACCESS tab or the warp's Rules button on the panel: a **rank** (a LuckPerms group, this or better, picked from the list of your LuckPerms ranks), a **held item** with a count, used up or not, a **permission node**, **coins per pass**, **token**, meaning bought access through an Access Token, and **time**, open hours each day in real-world time (up to four stretches). A warp with open hours shows OPEN or OPENS 03:00 on the band, and a portal entry leading to it is greyed while it is closed. Every rule must pass; admins always pass. Coins are charged and items taken only when the move actually happens.
 
 ---
 

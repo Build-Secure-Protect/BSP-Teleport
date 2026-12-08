@@ -8,7 +8,8 @@ import java.util.List;
 /** Everything the admin panel shows, built on the server and sent whole. */
 public record AdminData(String server, boolean readOnly, String storage, String messaging,
                         List<Setting> settings, List<WarpRow> warps, List<ServerRow> servers, List<PortalEntry> portals,
-                        List<TokenRow> tokens, List<String> restricted, boolean accessOn, boolean singlePlayer) {
+                        List<TokenRow> tokens, List<String> restricted, boolean accessOn, boolean singlePlayer,
+                        List<com.mrgregles.bsp_teleport.access.RankInfo> ranks) {
 
     /** One config value. {@code kind} is INT, BOOL or TEXT; INT values carry min, max and step. */
     public record Setting(String id, String value, String kind, int min, int max, int step) {
@@ -80,6 +81,7 @@ public record AdminData(String server, boolean readOnly, String storage, String 
         restricted.forEach(buf::writeUtf);
         buf.writeBoolean(accessOn);
         buf.writeBoolean(singlePlayer);
+        com.mrgregles.bsp_teleport.access.RankInfo.writeList(buf, ranks); // B53, protocol 12
     }
 
     public static AdminData decode(FriendlyByteBuf buf) {
@@ -139,6 +141,7 @@ public record AdminData(String server, boolean readOnly, String storage, String 
         }
         boolean accessOn = buf.readBoolean();
         boolean singlePlayer = buf.readBoolean();
-        return new AdminData(server, readOnly, storage, messaging, settings, warps, servers, portals, tokens, restricted, accessOn, singlePlayer);
+        return new AdminData(server, readOnly, storage, messaging, settings, warps, servers, portals, tokens, restricted, accessOn, singlePlayer,
+                com.mrgregles.bsp_teleport.access.RankInfo.readList(buf));
     }
 }
