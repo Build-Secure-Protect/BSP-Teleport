@@ -1,3 +1,11 @@
+# BSP-Teleport 3.10.1 - 2026-12-10
+
+Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer. Works with 3.10.0 clients and servers (the network protocol is unchanged, 12); only the servers need it.
+
+## Changed
+
+**Built against BSP-Region Guard 0.11.1.** Nothing changes in game: the Region Guard features BSP-Teleport uses (region flags, edge links, triggers, and `/back` out of a mine) work as in 3.10.0. Region Guard stays optional, and `/back` out of a mine still needs Region Guard 0.9.0 or newer.
+
 # BSP-Teleport 3.10.0 - 2026-12-08
 
 Minecraft 1.20.1, Forge 47.4, Java 17. Requires BSP-Core 1.10.1 or newer. **Update clients and servers together:** the band's network protocol changes (12), so a 3.9.x client cannot join a server on this version, or the other way round.
